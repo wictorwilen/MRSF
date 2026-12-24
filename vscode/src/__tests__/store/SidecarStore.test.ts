@@ -163,6 +163,36 @@ describe("SidecarStore", () => {
     expect(mockWriteSidecar).toHaveBeenCalled();
   });
 
+  it("captures selected text from the open document when it has unsaved changes", async () => {
+    const store = new SidecarStore();
+    const uri = Uri.file("/workspace/doc.md");
+    workspace.textDocuments = [
+      { uri: Uri.file("/workspace/other.md"), languageId: "markdown", getText: () => "other" },
+      { uri, languageId: "markdown", getText: () => "inserted\r\none\r\ntwo" },
+    ];
+
+    await store.addComment(uri, { author: "me", text: "hi", line: 2 });
+
+    expect(mockPopulateSelectedText).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "c-new" }),
+      ["inserted", "one", "two"],
+    );
+    expect(mockReadDocumentLines).not.toHaveBeenCalled();
+  });
+
+  it("captures selected text from disk when the document is not open", async () => {
+    const store = new SidecarStore();
+    const uri = Uri.file("/workspace/doc.md");
+
+    await store.addComment(uri, { author: "me", text: "hi", line: 2 });
+
+    expect(mockReadDocumentLines).toHaveBeenCalledWith("/workspace/doc.md");
+    expect(mockPopulateSelectedText).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "c-new" }),
+      ["one", "two"],
+    );
+  });
+
   it("marks documents dirty when live edits shift comments", () => {
     const store = new SidecarStore();
     const uri = Uri.file("/workspace/doc.md");
