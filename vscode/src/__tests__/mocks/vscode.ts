@@ -327,6 +327,10 @@ export class TabInputText {
   constructor(public readonly uri: Uri) {}
 }
 
+export class TabInputTextDiff {
+  constructor(public readonly original: Uri, public readonly modified: Uri) {}
+}
+
 const onDidChangeTabsEmitter = new EventEmitter<void>();
 export const env = { uriScheme: "vscode" };
 

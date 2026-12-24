@@ -130,5 +130,19 @@ module.exports = async function verifyEditorModes(page, artifacts, { eventually,
   editor = await vscode.window.showTextDocument(target);
   await eventually(() => hasCommentHover(anchors[0], anchors[0].line, anchors[0].start_column),
     "Returning to Text Editor must restore hovers at the saved anchor");
-  console.log("Editor modes passed: native Text Editor, seven Unicode before/after/inside edits and undo, selection comment, save reanchoring, unsupported hybrid mode and return");
+
+  const other = vscode.Uri.joinPath(root, "other.md");
+  await vscode.window.showTextDocument(other, { preview: false });
+  await vscode.commands.executeCommand("vscode.diff", other, target, "Text diff");
+  const diffTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  assert.ok(diffTab.input instanceof vscode.TabInputTextDiff);
+  const diffSidebar = await findFrame(page, '[data-id="emoji-prefix"]', "The sidebar must follow the modified side of a text diff");
+  await diffSidebar.locator('[data-id="emoji-prefix"] .comment-main').click();
+  const shown = JSON.parse(await fs.readFile(sidecarPath, "utf8")).comments.find(({ id }) => id === "emoji-prefix");
+  await eventually(() => vscode.window.visibleTextEditors.some((visible) =>
+    visible.document.uri.toString() === target.toString() && visible.selection.active.line === shown.line - 1),
+  "The text diff must show the selected comment");
+  assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab.input instanceof vscode.TabInputTextDiff,
+    "Showing a comment must not leave the text diff");
+  console.log("Editor modes passed: native Text Editor, seven Unicode before/after/inside edits and undo, selection comment, save reanchoring, unsupported hybrid mode and return, text diff");
 };

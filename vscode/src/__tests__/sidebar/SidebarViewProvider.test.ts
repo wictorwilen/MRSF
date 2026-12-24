@@ -427,6 +427,24 @@ describe("SidebarViewProvider", () => {
     expect(__mock.executedCommands).toContainEqual({ id: "markdown.preview.refresh", args: [] });
   });
 
+  it("stays in the text diff to show a comment or to add one", async () => {
+    const uri = Uri.file("/workspace/doc.md");
+    const editor = { ...makeMarkdownEditor(uri), revealRange: vi.fn() };
+    editor.selection = { isEmpty: false } as never;
+    vscode.window.visibleTextEditors = [editor as never];
+    __mock.emitActiveTab(new vscode.TabInputTextDiff(Uri.file("/workspace/old.md") as never, uri as never));
+    const store = createStore({ findComment: vi.fn().mockReturnValue({ id: "c1", line: 3, text: "Target" }) });
+    const provider = new SidebarViewProvider(store as never, Uri.file("/workspace/ext"));
+
+    await (provider as any).addCommentFromSidebar(uri);
+    expect(__mock.executedCommands).toContainEqual({ id: "mrsf.addInlineComment", args: [uri] });
+
+    await (provider as any).navigateToComment("c1", uri);
+    expect(editor.selection.active.line).toBe(3);
+    expect(editor.revealRange).toHaveBeenCalledOnce();
+    expect(__mock.showTextDocumentCalls).toHaveLength(0);
+  });
+
   it("restores the saved document uri and falls back to open markdown documents", async () => {
     const uri = Uri.file("/workspace/restored.md");
     const workspaceState = {

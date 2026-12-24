@@ -8,7 +8,7 @@ import type { SidecarStore } from "../store/SidecarStore.js";
 import { relativeTime, mrsfToVscodeRange } from "../util/positions.js";
 import { resolveAuthor } from "../util/author.js";
 import { setPreviewScrollTarget } from "../util/previewNavigation.js";
-import { MARKDOWN_PREVIEW, isLegacyMarkdownPreview, onDidChangeDocumentContext, resolveDocumentUri } from "../util/documentContext.js";
+import { MARKDOWN_PREVIEW, isInActiveTextDiff, isLegacyMarkdownPreview, onDidChangeDocumentContext, resolveDocumentUri } from "../util/documentContext.js";
 
 interface WebviewMessage {
   type: string;
@@ -290,10 +290,13 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
     );
 
     if (selectedEditor) {
-      await vscode.window.showTextDocument(selectedEditor.document, {
-        viewColumn: selectedEditor.viewColumn,
-        preserveFocus: false,
-      });
+      // Showing the document would open it outside the diff, without the selection
+      if (!isInActiveTextDiff(documentUri)) {
+        await vscode.window.showTextDocument(selectedEditor.document, {
+          viewColumn: selectedEditor.viewColumn,
+          preserveFocus: false,
+        });
+      }
       await vscode.commands.executeCommand("mrsf.addInlineComment", documentUri);
       return;
     }
@@ -305,6 +308,19 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
     if (!documentUri) return;
     const comment = this.store.findComment(documentUri, commentId);
     if (!comment || comment.line == null) return;
+
+    if (isInActiveTextDiff(documentUri)) {
+      const editor = vscode.window.visibleTextEditors.find(
+        ({ document }) => document.uri.toString() === documentUri.toString(),
+      );
+      const range = editor && mrsfToVscodeRange(comment, editor.document);
+      if (editor && range) {
+        editor.selection = new vscode.Selection(range.start, range.start);
+        editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+        await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
+      }
+      return;
+    }
 
     // Check whether a source editor is already visible for this document
     const sourceEditorVisible = vscode.window.visibleTextEditors.some(
