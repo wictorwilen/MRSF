@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { __mock, TabInputCustom, TabInputText, TabInputWebview, Uri, workspace } from "vscode";
+import { __mock, extensions, TabInputCustom, TabInputText, TabInputWebview, Uri, workspace } from "vscode";
 import { MARKDOWN_PREVIEW, resolveDocumentUri } from "../../util/documentContext.js";
 
 beforeEach(() => __mock.reset());
@@ -17,6 +17,18 @@ describe("supported Markdown document context", () => {
     workspace.textDocuments = [{ uri, languageId: "markdown" }];
     __mock.emitActiveTab(new TabInputCustom(uri, "vscode.markdown.editor"));
     expect(resolveDocumentUri(uri)).toBeUndefined();
+  });
+
+  it("follows only the custom editors that an extension declares", () => {
+    const uri = Uri.file("/workspace/doc.md");
+    extensions.all = [
+      { packageJSON: { name: "other" } },
+      { packageJSON: { sidemark: { markdownEditors: [{ viewType: "acme.editor", revealCommand: "acme.reveal" }] } } },
+    ];
+    __mock.emitActiveTab(new TabInputCustom(uri, "acme.editor"));
+    expect(resolveDocumentUri()).toEqual(uri);
+    __mock.emitActiveTab(new TabInputCustom(uri, "acme.other"));
+    expect(resolveDocumentUri()).toBeUndefined();
   });
 
   it("uses the selected Markdown text tab", () => {

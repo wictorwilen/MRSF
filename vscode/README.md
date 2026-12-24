@@ -162,6 +162,20 @@ npx @mrsf/cli list --open
 
 Use **Reopen Editor With... > Markdown Preview** for document-aware preview sidebar tracking. Automatic switching between multiple older command-opened previews is not supported. The hybrid Markdown Editor is not supported.
 
+### Third-party Markdown editors
+
+The sidebar also works with a custom editor from another extension, if that extension declares it in its `package.json`:
+
+```json
+"sidemark": {
+  "markdownEditors": [
+    { "viewType": "acme.markdownEditor", "revealCommand": "acme.revealLine" }
+  ]
+}
+```
+
+When a comment is selected in the sidebar, Sidemark runs `revealCommand` with the document URI and the 1-based line to show.
+
 ## Links
 
 - **[sidemark.org](https://sidemark.org)** — Official website and documentation

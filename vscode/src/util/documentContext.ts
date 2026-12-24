@@ -6,10 +6,17 @@ export function isLegacyMarkdownPreview(input: unknown): input is vscode.TabInpu
   return input instanceof vscode.TabInputWebview && input.viewType === "mainThreadWebview-markdown.preview";
 }
 
+/** The command that shows a line in a custom editor, if its extension declares support for Sidemark. */
+export function findRevealCommand(viewType: string): string | undefined {
+  return vscode.extensions.all
+    .flatMap(({ packageJSON }) => packageJSON.sidemark?.markdownEditors ?? [])
+    .find((editor) => editor.viewType === viewType)?.revealCommand;
+}
+
 export function resolveDocumentUri(fallback?: vscode.Uri): vscode.Uri | undefined {
   const input = vscode.window.tabGroups.activeTabGroup?.activeTab?.input;
   if (input instanceof vscode.TabInputCustom) {
-    return input.viewType === MARKDOWN_PREVIEW ? input.uri : undefined;
+    return input.viewType === MARKDOWN_PREVIEW || findRevealCommand(input.viewType) ? input.uri : undefined;
   }
   if (input instanceof vscode.TabInputText) {
     const document = vscode.workspace.textDocuments.find((candidate) => candidate.uri.toString() === input.uri.toString());
