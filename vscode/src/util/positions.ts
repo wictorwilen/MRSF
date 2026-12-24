@@ -68,9 +68,9 @@ export function mrsfToVscodeRange(
 }
 
 /**
- * Convert a VS Code Selection to MRSF anchoring fields.
+ * Convert a VS Code Range or Selection to MRSF anchoring fields.
  */
-export function vscodeSelectionToMrsf(selection: vscode.Selection): {
+export function vscodeSelectionToMrsf(selection: vscode.Range): {
   line: number;
   end_line?: number;
   start_column?: number;

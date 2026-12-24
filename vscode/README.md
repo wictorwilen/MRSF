@@ -74,6 +74,16 @@ If any comments reference a different git commit than HEAD, the status bar shows
 
 All commands are also available from the editor context menu (right-click) on Markdown files.
 
+### Commenting on a selection from another extension
+
+Another extension, such as a custom Markdown editor, can pass the document and the range to comment on. No text editor needs to be open:
+
+```ts
+await vscode.commands.executeCommand("mrsf.addInlineComment", uri, range);
+```
+
+`uri` is a `vscode.Uri` and `range` a `vscode.Range`. Without a range, the command uses the selection of the text editor.
+
 ## Default keyboard shortcuts
 
 Sidemark includes default chord shortcuts for adding comments:

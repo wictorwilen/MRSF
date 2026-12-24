@@ -102,6 +102,10 @@ export class Range {
     this.end = new Position(endLine as number, endChar as number);
   }
 
+  get isEmpty(): boolean {
+    return this.start.line === this.end.line && this.start.character === this.end.character;
+  }
+
   contains(position: Position): boolean {
     const startsBefore = position.line > this.start.line
       || (position.line === this.start.line && position.character >= this.start.character);
