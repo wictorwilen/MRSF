@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The sidebar follows third-party Markdown editors that declare their support for Sidemark, and asks them to show the selected comment.
+- The `mrsf.setActiveDocument` command, for these editors to tell which document their active diff shows.
 
 ## [0.6.1] - 2026-11-03
 

@@ -139,5 +139,20 @@ module.exports = async function verifyEditorModes(page, artifacts, { eventually,
   const expected = JSON.parse(await fs.readFile(sidecarPath, "utf8")).comments.find(({ id }) => id === "emoji-prefix");
   assert.deepEqual(revealed, [[target.toString(), expected.line]]);
   assert.equal(vscode.window.visibleTextEditors.length, 0, "Showing the comment must not open a text editor");
-  console.log("Editor modes passed: native Text Editor, seven Unicode before/after/inside edits and undo, selection comment, save reanchoring, unsupported hybrid mode and return, third-party editor");
+
+  const other = vscode.Uri.joinPath(root, "other.md");
+  await vscode.window.showTextDocument(other, { preview: false });
+  const configuration = vscode.workspace.getConfiguration("workbench");
+  await configuration.update("diffEditorAssociations", { "*.md": "sidemark-test.editor" }, vscode.ConfigurationTarget.Workspace);
+  await vscode.commands.executeCommand("vscode.diff", other, target, "Custom diff");
+  await eventually(() => vscode.window.tabGroups.activeTabGroup.activeTab.label === "Custom diff", "The diff must open");
+  assert.equal(vscode.window.tabGroups.activeTabGroup.activeTab.input, undefined, "VS Code gives no input for this diff");
+  await vscode.commands.executeCommand("mrsf.setActiveDocument", target, "sidemark-test.editor");
+  const diffSidebar = await findFrame(page, '[data-id="emoji-prefix"]', "The sidebar must follow the announced document");
+  await diffSidebar.locator('[data-id="emoji-prefix"] .comment-main').click();
+  await eventually(() => revealed.length > 1, "The third-party editor must be asked to show the comment in its diff");
+  assert.deepEqual(revealed[1], [target.toString(), expected.line]);
+  await vscode.commands.executeCommand("mrsf.setActiveDocument");
+  await configuration.update("diffEditorAssociations", undefined, vscode.ConfigurationTarget.Workspace);
+  console.log("Editor modes passed: native Text Editor, seven Unicode before/after/inside edits and undo, selection comment, save reanchoring, unsupported hybrid mode and return, third-party editor and its diff");
 };

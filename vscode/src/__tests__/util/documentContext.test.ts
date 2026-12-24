@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { __mock, extensions, TabInputCustom, TabInputText, TabInputWebview, Uri, workspace } from "vscode";
-import { MARKDOWN_PREVIEW, resolveDocumentUri } from "../../util/documentContext.js";
+import { MARKDOWN_PREVIEW, onDidChangeDocumentContext, resolveDocumentUri, setActiveDocument } from "../../util/documentContext.js";
 
-beforeEach(() => __mock.reset());
+beforeEach(() => {
+  __mock.reset();
+  setActiveDocument();
+});
 
 describe("supported Markdown document context", () => {
   it("uses the preview tab URI rather than an unrelated source editor", () => {
@@ -29,6 +32,32 @@ describe("supported Markdown document context", () => {
     expect(resolveDocumentUri()).toEqual(uri);
     __mock.emitActiveTab(new TabInputCustom(uri, "acme.other"));
     expect(resolveDocumentUri()).toBeUndefined();
+  });
+
+  it("follows the document that a declared editor announces, only while VS Code does not know the tab", () => {
+    const previous = Uri.file("/workspace/previous.md");
+    const uri = Uri.file("/workspace/doc.md");
+    extensions.all = [
+      { packageJSON: { sidemark: { markdownEditors: [{ viewType: "acme.editor", revealCommand: "acme.reveal" }] } } },
+    ];
+    const listener = vi.fn();
+    const subscription = onDidChangeDocumentContext(listener);
+    __mock.emitActiveTab(undefined);
+    listener.mockClear();
+
+    setActiveDocument(uri as never, "acme.editor");
+    expect(listener).toHaveBeenCalledOnce();
+    expect(resolveDocumentUri(previous as never)).toEqual(uri);
+
+    __mock.emitActiveTab(new TabInputCustom(previous, "acme.editor"));
+    expect(resolveDocumentUri()).toEqual(previous);
+
+    __mock.emitActiveTab(undefined);
+    setActiveDocument();
+    expect(resolveDocumentUri(previous as never)).toEqual(previous);
+    setActiveDocument(uri as never, "acme.other");
+    expect(resolveDocumentUri(previous as never)).toEqual(previous);
+    subscription.dispose();
   });
 
   it("uses the selected Markdown text tab", () => {

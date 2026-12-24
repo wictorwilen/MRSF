@@ -8,7 +8,7 @@ import type { SidecarStore } from "../store/SidecarStore.js";
 import { relativeTime, mrsfToVscodeRange } from "../util/positions.js";
 import { resolveAuthor } from "../util/author.js";
 import { setPreviewScrollTarget } from "../util/previewNavigation.js";
-import { MARKDOWN_PREVIEW, isLegacyMarkdownPreview, onDidChangeDocumentContext, resolveDocumentUri, findRevealCommand } from "../util/documentContext.js";
+import { MARKDOWN_PREVIEW, isLegacyMarkdownPreview, onDidChangeDocumentContext, resolveDocumentUri, findRevealCommand, getActiveCustomEditor } from "../util/documentContext.js";
 
 interface WebviewMessage {
   type: string;
@@ -306,9 +306,9 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
     const comment = this.store.findComment(documentUri, commentId);
     if (!comment || comment.line == null) return;
 
-    const input = vscode.window.tabGroups.activeTabGroup?.activeTab?.input;
-    if (input instanceof vscode.TabInputCustom && input.uri.toString() === documentUri.toString()) {
-      const revealCommand = findRevealCommand(input.viewType);
+    const customEditor = getActiveCustomEditor();
+    if (customEditor?.uri.toString() === documentUri.toString()) {
+      const revealCommand = findRevealCommand(customEditor.viewType);
       if (revealCommand) {
         await vscode.commands.executeCommand(revealCommand, documentUri, comment.line);
         return;
