@@ -13,6 +13,7 @@ import { z } from "zod";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
+import type { PathGuard } from "./guard.js";
 
 /** Injected by esbuild at build time from package.json "version". */
 declare const PKG_VERSION: string;
@@ -77,7 +78,12 @@ import type {
 // Server factory
 // ---------------------------------------------------------------------------
 
-export function createMrsfServer(): McpServer {
+export interface MrsfServerOptions {
+  /** When set, tool/resource paths must stay inside the guard's workspace root. */
+  pathGuard?: PathGuard;
+}
+
+export function createMrsfServer(options: MrsfServerOptions = {}): McpServer {
   const server = new McpServer({
     name: "sidemark-mrsf",
     version: typeof PKG_VERSION !== "undefined" ? PKG_VERSION : "0.0.0",
@@ -95,6 +101,30 @@ export function createMrsfServer(): McpServer {
       logging: {},
     },
   });
+
+  const guard = options.pathGuard;
+  if (guard) {
+    const registerTool = server.registerTool.bind(server) as (...a: any[]) => unknown;
+    (server as any).registerTool = (name: string, config: unknown, cb: (...a: any[]) => Promise<unknown>) =>
+      registerTool(name, config, async (args: unknown, ...rest: unknown[]) => {
+        try {
+          await guard.checkArgs(args);
+        } catch (err) {
+          return {
+            content: [{ type: "text" as const, text: err instanceof Error ? err.message : String(err) }],
+            isError: true,
+          };
+        }
+        return cb(args, ...rest);
+      });
+    const registerResource = server.registerResource.bind(server) as (...a: any[]) => unknown;
+    (server as any).registerResource = (name: string, tpl: unknown, config: unknown, cb: (...a: any[]) => Promise<unknown>) =>
+      registerResource(name, tpl, config, async (uri: URL, vars: Record<string, string | string[]>, ...rest: unknown[]) => {
+        const p = vars?.path;
+        if (p !== undefined) await guard.checkResource(typeof p === "string" ? p : p[0]);
+        return cb(uri, vars, ...rest);
+      });
+  }
 
   registerTools(server);
   registerResources(server);
