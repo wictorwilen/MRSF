@@ -10,15 +10,22 @@ describe("path guard", () => {
   it("rejects outside paths, traversal, symlinks and non-markdown", async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mrsf-guard-"));
     try {
-      await fs.symlink("/etc", path.join(dir, "link"));
-      const g = await createPathGuard(dir);
+      const workspace = path.join(dir, "workspace");
+      const outside = path.join(dir, "outside");
+      const outsideDocument = path.join(outside, "outside.md");
+      await fs.mkdir(workspace);
+      await fs.mkdir(outside);
+      await fs.writeFile(outsideDocument, "# Outside\n");
+      await fs.symlink(outside, path.join(workspace, "link"), process.platform === "win32" ? "junction" : "dir");
+
+      const g = await createPathGuard(workspace);
       await expect(g.checkArgs({ document: "a.md" })).resolves.toBeUndefined();
-      await expect(g.checkArgs({ document: "/etc/passwd" })).rejects.toThrow();
-      await expect(g.checkArgs({ document: "../x.md" })).rejects.toThrow();
-      await expect(g.checkArgs({ document: "link/hosts.md" })).rejects.toThrow();
-      await expect(g.checkArgs({ cwd: "/", document: "a.md" })).rejects.toThrow();
+      await expect(g.checkArgs({ document: outsideDocument })).rejects.toThrow(/outside the workspace/);
+      await expect(g.checkArgs({ document: "../outside/outside.md" })).rejects.toThrow(/outside the workspace/);
+      await expect(g.checkArgs({ document: "link/outside.md" })).rejects.toThrow(/outside the workspace/);
+      await expect(g.checkArgs({ cwd: outside, document: "a.md" })).rejects.toThrow(/outside the workspace/);
       await expect(g.checkArgs({ document: "notes.txt" })).rejects.toThrow(/Markdown/);
-      await expect(g.checkArgs({ files: ["/etc"] })).rejects.toThrow();
+      await expect(g.checkArgs({ files: [outside] })).rejects.toThrow(/outside the workspace/);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

@@ -559,10 +559,13 @@ def apply_reanchor_results(
             else:
                 comment.anchored_text = result.anchored_text
             is_changed = True
-        elif result.anchored_text is not None and result.anchored_text == comment.selected_text:
-            if comment.anchored_text:
-                comment.anchored_text = None
-                is_changed = True
+        elif (
+            result.anchored_text is not None
+            and result.anchored_text == comment.selected_text
+            and comment.anchored_text
+        ):
+            comment.anchored_text = None
+            is_changed = True
 
         if is_changed or result.status != "anchored":
             comment.extra["x_reanchor_status"] = result.status

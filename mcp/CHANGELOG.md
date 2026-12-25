@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.2] - 2026-12-25
+
+### Fixed
+- Emit TypeScript declarations without invoking `npx`, avoiding a Windows build warning.
+- Load the bundled MCP server library in a standalone Node.js ESM process.
+- Publish to the official npm registry with public access and normalized executable and repository metadata.
+- Use a portable filesystem fixture for the workspace guard test.
+
 ## [0.8.1] - 2026-12-25
 
 ### Security
