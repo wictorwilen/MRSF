@@ -49,9 +49,13 @@
   "bugs": {
     "url": "https://github.com/wictorwilen/MRSF/issues"
   },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/wictorwilen/MRSF.git",
+    "url": "git+https://github.com/wictorwilen/MRSF.git",
     "directory": "plugins/monaco"
   },
   "files": [
