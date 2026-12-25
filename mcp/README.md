@@ -61,6 +61,10 @@ Add to your project's `.vscode/mcp.json`:
 | `--transport stdio` | ✔ | Standard I/O (Claude Desktop, Cursor, VS Code) |
 | `--transport sse` | | Server-Sent Events over HTTP |
 | `--port <n>` | `3001` | Port for SSE transport |
+| `--host <addr>` | `127.0.0.1` | Bind address for SSE; non-loopback requires `--token` |
+| `--token <secret>` | | Bearer token for SSE (or `MRSF_MCP_TOKEN`) |
+| `--allowed-host <name>` | | Extra permitted `Host` header value for SSE (repeatable) |
+| `--root <dir>` | current dir | SSE workspace root; all paths are confined to it |
 
 ```bash
 # Default — stdio

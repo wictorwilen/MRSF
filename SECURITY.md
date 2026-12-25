@@ -11,7 +11,7 @@
 
 ## Security Posture
 
-MRSF packages perform **no network I/O**. They access only the targeted Markdown document and its co-located or configured sidecar file. When `sidecar_root` is configured, absolute paths and paths containing `..` traversal are rejected.
+MRSF packages perform **no network I/O** by default. The one exception is `@mrsf/mcp --transport sse`, which opens an HTTP port. It binds to `127.0.0.1` unless `--host` is given, requires a bearer `--token` (or `MRSF_MCP_TOKEN`) for non-loopback hosts, rejects unexpected `Host` and foreign `Origin` headers, and confines all paths to the workspace root (`--root`, default: the start directory) and to Markdown documents and sidecars. The default stdio transport opens no port. They access only the targeted Markdown document and its co-located or configured sidecar file. When `sidecar_root` is configured, absolute paths and paths containing `..` traversal are rejected.
 
 Git operations are read-only, run via `execFile` without a shell, use a timeout, and degrade gracefully by returning `null` when git is unavailable.
 
