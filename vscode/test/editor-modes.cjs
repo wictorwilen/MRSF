@@ -35,6 +35,19 @@ module.exports = async function verifyEditorModes(page, artifacts, { eventually,
     assert.equal(document.getText(new vscode.Range(line, start, line, end)), selectedText);
   }
 
+  async function addSelectionComment(text) {
+    const adding = vscode.commands.executeCommand("mrsf.addInlineComment");
+    const input = page.getByPlaceholder("Enter your comment...", { exact: true });
+    await input.fill(text);
+    await input.press("Enter");
+    for (const placeholder of ["Select comment type (optional)", "Select severity (optional)"]) {
+      const pick = page.getByPlaceholder(placeholder, { exact: true });
+      await pick.fill("(none)");
+      await pick.press("Enter");
+    }
+    await adding;
+  }
+
   for (const comment of anchors) {
     const line = comment.line - 1;
     editor.revealRange(new vscode.Range(line, 0, line, 0), vscode.TextEditorRevealType.InCenter);
@@ -74,16 +87,7 @@ module.exports = async function verifyEditorModes(page, artifacts, { eventually,
   editor.selection = new vscode.Selection(line, selected.start_column, line, selected.end_column);
   editor.revealRange(editor.selection, vscode.TextEditorRevealType.InCenter);
   const newComment = "ソースからのコメント 👩‍💻 🇯🇵 𠮷 Cafe\u0301";
-  const adding = vscode.commands.executeCommand("mrsf.addInlineComment");
-  const input = page.getByPlaceholder("Enter your comment...", { exact: true });
-  await input.fill(newComment);
-  await input.press("Enter");
-  for (const placeholder of ["Select comment type (optional)", "Select severity (optional)"]) {
-    const pick = page.getByPlaceholder(placeholder, { exact: true });
-    await pick.fill("(none)");
-    await pick.press("Enter");
-  }
-  await adding;
+  await addSelectionComment(newComment);
   const saved = JSON.parse(await fs.readFile(sidecarPath, "utf8"));
   const added = saved.comments.find((comment) => comment.text === newComment);
   assert.ok(added, "Text Editor selection command must persist the Unicode comment");
@@ -130,5 +134,20 @@ module.exports = async function verifyEditorModes(page, artifacts, { eventually,
   editor = await vscode.window.showTextDocument(target);
   await eventually(() => hasCommentHover(anchors[0], anchors[0].line, anchors[0].start_column),
     "Returning to Text Editor must restore hovers at the saved anchor");
-  console.log("Editor modes passed: native Text Editor, seven Unicode before/after/inside edits and undo, selection comment, save reanchoring, unsupported hybrid mode and return");
+
+  const unsavedUri = vscode.Uri.joinPath(root, "unsaved-selection.md");
+  const unsavedSidecar = `${unsavedUri.fsPath}.review.json`;
+  await fs.writeFile(unsavedUri.fsPath, "# Title\n\nalpha beta\n");
+  await fs.writeFile(unsavedSidecar, JSON.stringify({ mrsf_version: "1.0", document: "unsaved-selection.md", comments: [] }));
+  const unsavedDocument = await vscode.workspace.openTextDocument(unsavedUri);
+  editor = await vscode.window.showTextDocument(unsavedDocument);
+  assert.equal(await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), "Unsaved line\n")), true);
+  editor.selection = new vscode.Selection(3, 6, 3, 10);
+  await addSelectionComment("Comment on an unsaved document");
+  assert.equal(unsavedDocument.isDirty, true, "Adding a comment must not save the document");
+  const [unsaved] = JSON.parse(await fs.readFile(unsavedSidecar, "utf8")).comments;
+  assert.deepEqual({ line: unsaved.line, selected_text: unsaved.selected_text }, { line: 4, selected_text: "beta" },
+    "Selected text must come from the unsaved document, not from the file on disk");
+  await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+  console.log("Editor modes passed: native Text Editor, seven Unicode before/after/inside edits and undo, selection comments with and without unsaved changes, save reanchoring, unsupported hybrid mode and return");
 };

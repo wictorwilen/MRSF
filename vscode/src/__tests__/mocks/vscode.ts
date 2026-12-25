@@ -332,7 +332,7 @@ export const env = { uriScheme: "vscode" };
 
 export const workspace = {
   workspaceFolders: [] as Array<{ uri: Uri }>,
-  textDocuments: [] as Array<{ uri: Uri; languageId: string; lineCount?: number; lineAt?: (line: number) => { text: string } }>,
+  textDocuments: [] as Array<{ uri: Uri; languageId: string; lineCount?: number; lineAt?: (line: number) => { text: string }; getText?: () => string }>,
   createFileSystemWatcher,
   getConfiguration,
   onDidChangeConfiguration: onDidChangeConfigurationEmitter.event,

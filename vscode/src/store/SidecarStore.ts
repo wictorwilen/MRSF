@@ -374,8 +374,14 @@ export class SidecarStore implements vscode.Disposable {
     // Populate selected_text from document content when line info is present
     if (comment.line != null) {
       try {
-        const lines = await readDocumentLines(docPath);
-        populateSelectedText(comment, lines.slice(1));
+        // The anchor refers to the open document, which may have unsaved changes
+        const openDocument = vscode.workspace.textDocuments.find(
+          (candidate) => candidate.uri.toString() === documentUri.toString(),
+        );
+        const lines = openDocument
+          ? openDocument.getText().split(/\r\n?|\n/)
+          : (await readDocumentLines(docPath)).slice(1);
+        populateSelectedText(comment, lines);
       } catch {
         // Best effort — file may not be saved yet
       }
