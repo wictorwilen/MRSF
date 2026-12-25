@@ -1,4 +1,6 @@
 import * as esbuild from "esbuild";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 
 const isWatch = process.argv.includes("--watch");
 
@@ -46,7 +48,7 @@ await esbuild.build({
 });
 
 // Also emit type declarations via tsc
-const { execSync } = await import("node:child_process");
-execSync("npx tsc --emitDeclarationOnly", { stdio: "inherit" });
+const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+execFileSync(process.execPath, [tsc, "--emitDeclarationOnly"], { stdio: "inherit" });
 
 console.log("Build complete.");
