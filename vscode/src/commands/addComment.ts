@@ -187,19 +187,24 @@ export function registerAddInlineComment(
 ): vscode.Disposable {
   return vscode.commands.registerCommand(
     "mrsf.addInlineComment",
-    async (uriArg?: unknown) => {
+    async (uriArg?: unknown, rangeArg?: unknown) => {
       const normalizedUri = normalizeInlineCommandArg(uriArg);
       const requestedUri = normalizedUri ? toUri(normalizedUri) : resolveDocumentUri();
-      const editor = requestedUri ? findMarkdownEditor(requestedUri, true) : undefined;
+      // VS Code menus pass a second argument of their own
+      const range = rangeArg instanceof vscode.Range ? rangeArg : undefined;
+      const editor = requestedUri && !range ? findMarkdownEditor(requestedUri, true) : undefined;
+      const document = requestedUri?.scheme === "file" && range
+        ? await vscode.workspace.openTextDocument(requestedUri)
+        : editor?.document;
+      const selection = range ? document?.validateRange(range) : editor?.selection;
 
-      if (!editor || editor.document.languageId !== "markdown") {
+      if (!document || !selection || document.languageId !== "markdown") {
         vscode.window.showWarningMessage(
           "Open a Markdown file to add review comments.",
         );
         return;
       }
 
-      const selection = editor.selection;
       if (selection.isEmpty) {
         vscode.window.showWarningMessage(
           "Select text to add an inline comment.",
@@ -208,7 +213,7 @@ export function registerAddInlineComment(
       }
 
       const anchor = vscodeSelectionToMrsf(selection);
-      const selectedText = editor.document.getText(selection);
+      const selectedText = document.getText(selection);
 
       const text = await vscode.window.showInputBox({
         prompt: `Comment on "${selectedText.length > 50 ? selectedText.substring(0, 50) + "…" : selectedText}"`,
@@ -230,11 +235,11 @@ export function registerAddInlineComment(
           ? (sevPick.label as "low" | "medium" | "high")
           : undefined;
 
-      const author = await resolveAuthor(editor.document.uri);
+      const author = await resolveAuthor(document.uri);
       if (!author) return;
 
       try {
-        await store.addComment(editor.document.uri, {
+        await store.addComment(document.uri, {
           text,
           author,
           ...anchor,

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as vscode from "vscode";
-import { __mock, Position, Selection, Uri } from "vscode";
+import { __mock, Position, Range, Selection, Uri } from "vscode";
 
 const mockVscodeSelectionToMrsf = vi.fn();
 
@@ -154,6 +154,51 @@ describe("addComment commands", () => {
 
     expect(store.addComment).not.toHaveBeenCalled();
     expect(__mock.warningMessages).toContain("Open a Markdown file to add review comments.");
+  });
+
+  it.each([
+    ["markdown", new Range(1, 1, 2, 4), undefined],
+    ["markdown", new Range(1, 1, 1, 1), "Select text to add an inline comment."],
+    ["plaintext", new Range(1, 1, 2, 4), "Open a Markdown file to add review comments."],
+  ])("handles a given range without a text editor (%s, %o)", async (languageId, range, warning) => {
+    const uri = Uri.file("/workspace/doc.md");
+    vscode.workspace.textDocuments = [{
+      uri,
+      languageId,
+      getText: () => "Selected text",
+      validateRange: (value: Range) => value,
+    } as never];
+    const store = { addComment: vi.fn().mockResolvedValue({ id: "c3" }) };
+    registerAddInlineComment(store as never);
+    __mock.inputBoxResults.push("Inline feedback");
+    __mock.quickPickResults.push({ label: "(none)" }, { label: "(none)" });
+
+    await getRegisteredCommand("mrsf.addInlineComment")(uri, range);
+
+    expect(__mock.warningMessages).toEqual(warning ? [warning] : []);
+    expect(store.addComment).toHaveBeenCalledTimes(warning ? 0 : 1);
+    if (!warning) {
+      expect(mockVscodeSelectionToMrsf).toHaveBeenCalledWith(range);
+      expect(store.addComment).toHaveBeenCalledWith(uri, expect.objectContaining({ text: "Inline feedback", line: 2 }));
+    }
+  });
+
+  it("ignores a second argument that is not a range", async () => {
+    const uri = Uri.file("/workspace/doc.md");
+    const selection = new Selection(new Position(1, 1), new Position(2, 4));
+    vscode.window.activeTextEditor = {
+      document: { uri, languageId: "markdown", getText: () => "Selected text" },
+      selection,
+    } as never;
+    const store = { addComment: vi.fn().mockResolvedValue({ id: "c4" }) };
+    registerAddInlineComment(store as never);
+    __mock.inputBoxResults.push("Inline feedback");
+    __mock.quickPickResults.push({ label: "(none)" }, { label: "(none)" });
+
+    await getRegisteredCommand("mrsf.addInlineComment")(uri, { groupId: 0 });
+
+    expect(mockVscodeSelectionToMrsf).toHaveBeenCalledWith(selection);
+    expect(store.addComment).toHaveBeenCalledTimes(1);
   });
 
   it("shows an error when storing a new comment fails", async () => {
