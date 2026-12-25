@@ -14,7 +14,9 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMrsfServer } from "../server.js";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -863,18 +865,24 @@ describe("mrsf_rename", () => {
 // ---------------------------------------------------------------------------
 
 describe("bundle healthcheck", () => {
-  it("dist/server.js can be dynamically imported", async () => {
+  it("dist/server.js can be imported in a standalone Node ESM process", async ({ skip }) => {
     const serverPath = path.resolve(
       import.meta.dirname ?? ".",
       "../../dist/server.js",
     );
     try {
-      const mod = await import(serverPath);
-      expect(typeof mod.createMrsfServer).toBe("function");
-    } catch {
-      // If dist doesn't exist (pre-build), skip gracefully
-      console.warn("dist/server.js not found — skipping bundle test (run build first)");
+      await fs.access(serverPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      skip();
+      return;
     }
+    const specifier = JSON.stringify(pathToFileURL(serverPath).href);
+    execFileSync(process.execPath, [
+      "--input-type=module",
+      "--eval",
+      `import { createMrsfServer } from ${specifier}; createMrsfServer();`,
+    ]);
   });
 
   it("dist/bin.js exists and is a valid JS file", async () => {
