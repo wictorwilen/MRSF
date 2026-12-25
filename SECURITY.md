@@ -4,8 +4,8 @@
 
 | Package | Supported release line |
 |---------|------------------------|
-| `@mrsf/cli` | `0.5.x` |
-| `@mrsf/mcp` | `0.6.x` |
+| `@mrsf/cli` | `0.8.x` |
+| `@mrsf/mcp` | `0.8.x` (`0.8.1` or later in this line) |
 | Rendering & editor plugins (`@mrsf/rehype-mrsf`, `@mrsf/markdown-it-mrsf`, `@mrsf/marked-mrsf`, `@mrsf/marp-mrsf`, `@mrsf/monaco-mrsf`, `@mrsf/milkdown-mrsf`, `@mrsf/tiptap-mrsf`) | Latest published release |
 | Older release lines | Unsupported |
 
