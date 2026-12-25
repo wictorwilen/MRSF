@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import jsonschema
 
@@ -28,7 +28,7 @@ def _load_schema() -> dict[str, Any]:
     if _schema_cache is not None:
         return _schema_cache
     raw = MRSF_SCHEMA_PATH.read_text(encoding="utf-8")
-    _schema_cache = json.loads(raw)
+    _schema_cache = cast("dict[str, Any]", json.loads(raw))
     return _schema_cache
 
 
