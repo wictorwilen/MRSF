@@ -5,6 +5,20 @@ All notable changes to the **Sidemark** VS Code extension will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Compact sidebar view, with one line per comment and the thread of the selected one (`sidemark.sidebarDensity`).
+- Sidebar menu to show all comments, unresolved ones only, or comments grouped by status (`sidemark.sidebarGroupByStatus`).
+
+### Changed
+- Redesigned sidebar: theme colors, monochrome icons instead of emoji, author initials, the commented text, and actions shown on hover or keyboard focus.
+- Editor icons: the filled bubble of the sidebar, colored by status, in the gutter, line previews and hovers. The Markdown preview uses the same icons, a plain (+), and shows a count only when a line has several messages.
+- Moved the general sidebar actions to the native title bar of the view.
+
+### Fixed
+- Escape comment IDs and severities from the sidecar in the sidebar page.
+
 ## [0.6.1] - 2026-11-03
 
 ### Changed

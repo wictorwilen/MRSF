@@ -114,7 +114,7 @@ export class MrsfHoverProvider implements vscode.HoverProvider, vscode.Disposabl
     isRoot: boolean,
   ): void {
     const time = relativeTime(comment.timestamp);
-    const status = comment.resolved ? "✅" : "💬";
+    const status = comment.resolved ? "$(check)" : "$(comment)";
     const badges: string[] = [];
     if (comment.type) badges.push(`\`${comment.type}\``);
     if (comment.severity) badges.push(`\`${comment.severity}\``);
