@@ -23,7 +23,7 @@ import {
 import { ReanchorController } from "./reanchor/ReanchorController.js";
 import { MrsfStatusBar } from "./statusBar.js";
 import { getPreviewScrollTarget } from "./util/previewNavigation.js";
-import { onDidChangeDocumentContext, resolveDocumentUri } from "./util/documentContext.js";
+import { onDidChangeDocumentContext, resolveDocumentUri, setActiveDocument } from "./util/documentContext.js";
 export { setPreviewScrollTarget } from "./util/previewNavigation.js";
 
 function resolvePreviewDocumentUri(env: unknown): vscode.Uri | null {
@@ -206,6 +206,11 @@ export function activate(context: vscode.ExtensionContext) {
         );
       },
     ),
+  );
+
+  // For the custom editors of other extensions: see the readme
+  context.subscriptions.push(
+    vscode.commands.registerCommand("mrsf.setActiveDocument", setActiveDocument),
   );
 
   // Refresh comments

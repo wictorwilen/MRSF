@@ -40,7 +40,7 @@ try {
   await runTests({
     version: process.argv[2] || process.env.VSCODE_TEST_VERSION || "1.137.0",
     vscodeExecutablePath: process.env.VSCODE_TEST_EXECUTABLE,
-    extensionDevelopmentPath: extensionRoot,
+    extensionDevelopmentPath: [extensionRoot, path.join(extensionRoot, "test", "third-party-editor")],
     extensionTestsPath: path.join(extensionRoot, "test", "suite.cjs"),
     extensionTestsEnv: { MRSF_TEST_CDP_PORT: String(debugPort), MRSF_TEST_FOCUS: process.env.MRSF_TEST_FOCUS || "" },
     launchArgs: [workspace, "--disable-extensions", "--skip-welcome", "--skip-release-notes",

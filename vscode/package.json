@@ -38,6 +38,7 @@
   },
   "activationEvents": [
     "onLanguage:markdown",
+    "onCommand:mrsf.setActiveDocument",
     "workspaceContains:**/*.review.yaml",
     "workspaceContains:**/*.review.json"
   ],

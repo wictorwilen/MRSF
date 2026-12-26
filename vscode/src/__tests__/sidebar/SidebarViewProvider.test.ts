@@ -15,6 +15,7 @@ vi.mock("../../util/previewNavigation.js", () => ({
   setPreviewScrollTarget: (...args: unknown[]) => mockSetPreviewScrollTarget(...args),
 }));
 
+import { setActiveDocument } from "../../util/documentContext.js";
 import { SidebarViewProvider } from "../../sidebar/SidebarViewProvider.js";
 
 type MessageHandler = (message: unknown) => unknown;
@@ -425,6 +426,38 @@ describe("SidebarViewProvider", () => {
 
     expect(mockSetPreviewScrollTarget).toHaveBeenCalledWith(uri, 9);
     expect(__mock.executedCommands).toContainEqual({ id: "markdown.preview.refresh", args: [] });
+  });
+
+  it("asks a declared custom editor to show the comment", async () => {
+    const uri = Uri.file("/workspace/doc.md");
+    vscode.extensions.all = [
+      { packageJSON: { sidemark: { markdownEditors: [{ viewType: "acme.editor", revealCommand: "acme.reveal" }] } } },
+    ] as never;
+    vscode.window.visibleTextEditors = [makeMarkdownEditor(uri) as never];
+    __mock.emitActiveTab(new vscode.TabInputCustom(uri, "acme.editor"));
+    const store = createStore({ findComment: vi.fn().mockReturnValue({ id: "c1", line: 9, text: "Target" }) });
+    const provider = new SidebarViewProvider(store as never, Uri.file("/workspace/ext"));
+
+    await (provider as any).navigateToComment("c1", uri);
+
+    expect(__mock.executedCommands).toEqual([{ id: "acme.reveal", args: [uri, 9] }]);
+    expect(__mock.showTextDocumentCalls).toHaveLength(0);
+  });
+
+  it("asks the custom editor that announced its diff to show the comment", async () => {
+    const uri = Uri.file("/workspace/doc.md");
+    vscode.extensions.all = [
+      { packageJSON: { sidemark: { markdownEditors: [{ viewType: "acme.editor", revealCommand: "acme.reveal" }] } } },
+    ] as never;
+    __mock.emitActiveTab(undefined);
+    setActiveDocument(uri as never, "acme.editor");
+    const store = createStore({ findComment: vi.fn().mockReturnValue({ id: "c1", line: 9, text: "Target" }) });
+    const provider = new SidebarViewProvider(store as never, Uri.file("/workspace/ext"));
+
+    await (provider as any).navigateToComment("c1", uri);
+    setActiveDocument();
+
+    expect(__mock.executedCommands).toEqual([{ id: "acme.reveal", args: [uri, 9] }]);
   });
 
   it("restores the saved document uri and falls back to open markdown documents", async () => {

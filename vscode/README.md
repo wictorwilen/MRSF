@@ -162,6 +162,29 @@ npx @mrsf/cli list --open
 
 Use **Reopen Editor With... > Markdown Preview** for document-aware preview sidebar tracking. Automatic switching between multiple older command-opened previews is not supported. The hybrid Markdown Editor is not supported.
 
+### Third-party Markdown editors
+
+The sidebar also works with a custom editor from another extension, if that extension declares it in its `package.json`:
+
+```json
+"sidemark": {
+  "markdownEditors": [
+    { "viewType": "acme.markdownEditor", "revealCommand": "acme.revealLine" }
+  ]
+}
+```
+
+When a comment is selected in the sidebar, Sidemark runs `revealCommand` with the document URI and the 1-based line to show.
+
+VS Code does not tell which files a diff between custom editors shows ([microsoft/vscode#271526](https://github.com/microsoft/vscode/issues/271526)). For the sidebar to follow it, the extension announces the document when its diff becomes active, and clears it when no diff is active anymore:
+
+```ts
+vscode.commands.executeCommand("mrsf.setActiveDocument", uri, "acme.markdownEditor");
+vscode.commands.executeCommand("mrsf.setActiveDocument");
+```
+
+The command does not exist when Sidemark is not installed, so handle its rejection.
+
 ## Links
 
 - **[sidemark.org](https://sidemark.org)** — Official website and documentation

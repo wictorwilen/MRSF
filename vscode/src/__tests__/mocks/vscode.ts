@@ -329,6 +329,7 @@ export class TabInputText {
 
 const onDidChangeTabsEmitter = new EventEmitter<void>();
 export const env = { uriScheme: "vscode" };
+export const extensions = { all: [] as Array<{ packageJSON: unknown }> };
 
 export const workspace = {
   workspaceFolders: [] as Array<{ uri: Uri }>,
@@ -511,6 +512,7 @@ export const __mock = {
     window.tabGroups.all = [];
     window.tabGroups.activeTabGroup.activeTab = undefined;
     env.uriScheme = "vscode";
+    extensions.all = [];
   },
   emitActiveTab(input: unknown): void {
     window.tabGroups.activeTabGroup.activeTab = { input };
