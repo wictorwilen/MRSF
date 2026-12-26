@@ -17,6 +17,7 @@ export class GutterDecorationProvider implements vscode.Disposable {
   private resolvedDecoration: vscode.TextEditorDecorationType;
   private orphanedDecoration: vscode.TextEditorDecorationType;
   private multipleDecoration: vscode.TextEditorDecorationType;
+  private previewDecoration: vscode.TextEditorDecorationType;
 
   private disposables: vscode.Disposable[] = [];
 
@@ -27,25 +28,20 @@ export class GutterDecorationProvider implements vscode.Disposable {
     const iconUri = (name: string) =>
       vscode.Uri.joinPath(extensionUri, "media", "icons", name);
 
-    this.openDecoration = vscode.window.createTextEditorDecorationType({
-      gutterIconPath: iconUri("comment-open.svg"),
-      gutterIconSize: "contain",
-    });
+    // The same icon in the gutter and before the preview of the comment, at the
+    // end of the line. An attachment holds an icon or a text, hence previewDecoration.
+    const createDecoration = (name: string) =>
+      vscode.window.createTextEditorDecorationType({
+        gutterIconPath: iconUri(name),
+        gutterIconSize: "contain",
+        after: { contentIconPath: iconUri(name), margin: "0 0.5em 0 3em", textDecoration: "none; vertical-align: middle" },
+      });
 
-    this.resolvedDecoration = vscode.window.createTextEditorDecorationType({
-      gutterIconPath: iconUri("comment-resolved.svg"),
-      gutterIconSize: "contain",
-    });
-
-    this.orphanedDecoration = vscode.window.createTextEditorDecorationType({
-      gutterIconPath: iconUri("comment-orphaned.svg"),
-      gutterIconSize: "contain",
-    });
-
-    this.multipleDecoration = vscode.window.createTextEditorDecorationType({
-      gutterIconPath: iconUri("comment-multiple.svg"),
-      gutterIconSize: "contain",
-    });
+    this.openDecoration = createDecoration("comment-open.svg");
+    this.resolvedDecoration = createDecoration("comment-resolved.svg");
+    this.orphanedDecoration = createDecoration("comment-orphaned.svg");
+    this.multipleDecoration = createDecoration("comment-multiple.svg");
+    this.previewDecoration = vscode.window.createTextEditorDecorationType({});
 
     // Update decorations when store changes
     this.disposables.push(
@@ -100,6 +96,7 @@ export class GutterDecorationProvider implements vscode.Disposable {
     const resolvedRanges: vscode.DecorationOptions[] = [];
     const orphanedRanges: vscode.DecorationOptions[] = [];
     const multipleRanges: vscode.DecorationOptions[] = [];
+    const previews: vscode.DecorationOptions[] = [];
 
     for (const mark of snapshot.gutterMarks) {
       const lineIndex = mark.line - 1;
@@ -125,17 +122,17 @@ export class GutterDecorationProvider implements vscode.Disposable {
       // Build a compact inline preview shown after the line text
       const preview = this.buildPreviewText(rootComments, threadComments, hasOrphaned);
 
-      const decoOption: vscode.DecorationOptions = {
-        range,
+      const decoOption: vscode.DecorationOptions = { range };
+      previews.push({
+        range: new vscode.Range(lineIndex, lineLen, lineIndex, lineLen),
         renderOptions: {
           after: {
             contentText: preview,
             color: new vscode.ThemeColor("editorCodeLens.foreground"),
             fontStyle: "italic",
-            margin: "0 0 0 3em",
           },
         },
-      };
+      });
 
       if (mark.threadCount > 1) {
         multipleRanges.push(decoOption);
@@ -152,6 +149,7 @@ export class GutterDecorationProvider implements vscode.Disposable {
     editor.setDecorations(this.resolvedDecoration, resolvedRanges);
     editor.setDecorations(this.orphanedDecoration, orphanedRanges);
     editor.setDecorations(this.multipleDecoration, multipleRanges);
+    editor.setDecorations(this.previewDecoration, previews);
   }
 
   /**
@@ -166,8 +164,8 @@ export class GutterDecorationProvider implements vscode.Disposable {
     if (rootComments.length > 1) {
       const unresolved = rootComments.filter((comment) => !comment.resolved).length;
       return unresolved > 0
-        ? `  💬 ${threadComments.length} comments (${unresolved} open)`
-        : `  ✅ ${threadComments.length} comments (all resolved)`;
+        ? `${threadComments.length} comments (${unresolved} open)`
+        : `${threadComments.length} comments (all resolved)`;
     }
     const comment = rootComments[0];
     const author = comment.author.split(" ")[0]; // first name only
@@ -178,10 +176,9 @@ export class GutterDecorationProvider implements vscode.Disposable {
         : comment.text;
 
     if (hasOrphaned) {
-      return `  ⚠️ orphaned — ${author}: ${text}`;
+      return `orphaned — ${author}: ${text}`;
     }
-    const icon = comment.resolved ? "✅" : "💬";
-    return `  ${icon} ${author}: ${text}`;
+    return `${author}: ${text}`;
   }
 
   private clearAll(editor: vscode.TextEditor): void {
@@ -189,6 +186,7 @@ export class GutterDecorationProvider implements vscode.Disposable {
     editor.setDecorations(this.resolvedDecoration, []);
     editor.setDecorations(this.orphanedDecoration, []);
     editor.setDecorations(this.multipleDecoration, []);
+    editor.setDecorations(this.previewDecoration, []);
   }
 
   dispose(): void {
@@ -196,6 +194,7 @@ export class GutterDecorationProvider implements vscode.Disposable {
     this.resolvedDecoration.dispose();
     this.orphanedDecoration.dispose();
     this.multipleDecoration.dispose();
+    this.previewDecoration.dispose();
     for (const d of this.disposables) {
       d.dispose();
     }

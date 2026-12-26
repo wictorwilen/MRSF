@@ -55,6 +55,38 @@ async function findFrame(page, selector, message, check = async () => true) {
   return result;
 }
 
+async function verifySidebarLayout(page, artifacts) {
+  const capture = (name) => page.screenshot({ path: path.join(artifacts, `sidebar-${name}.png`), animations: "disabled" });
+  const run = (name) => vscode.commands.executeCommand(`mrsf.sidebar.${name}`);
+  const row = '.row[onclick*="emoji-prefix"]';
+  const thread = '.thread.selected [data-id="emoji-prefix"] .comment-text';
+
+  // The title bar must follow the settings: these buttons are native, not in the webview
+  await page.getByRole("button", { name: "Compact View" }).first().click();
+  let sidebar = await findFrame(page, row, "The title bar button must switch to the compact view");
+  // The comment that the preview revealed last stays selected, so its thread is open
+  const selectedRow = sidebar.locator(".thread.selected .row");
+  if (await selectedRow.count()) await selectedRow.click();
+  assert.equal(await sidebar.locator(".comment-text").filter({ visible: true }).count(), 0, "Compact view must hide the threads");
+  await capture("compact");
+  await sidebar.locator(row).click();
+  sidebar = await findFrame(page, thread, "A row must open its thread");
+  assert.ok(await sidebar.locator(thread).isVisible());
+  await capture("compact-open");
+
+  await run("content.byStatus");
+  await findFrame(page, '.section[data-section="open"] .row', "Sections must group the comments by status");
+  await capture("compact-by-status");
+  await run("expandedView");
+  await findFrame(page, 'body.expanded .section[data-section="open"]', "Sections must also work in the expanded view");
+  await capture("expanded-by-status");
+  await run("content.all");
+  sidebar = await findFrame(page, "body.expanded .summary", "The single list must come back");
+  await sidebar.locator('[data-id="emoji-prefix"]').hover();
+  await capture("expanded");
+  console.log("Sidebar layout passed: compact and expanded views, single list and sections");
+}
+
 async function verifyUnicodeReview(page, artifacts) {
   const root = vscode.workspace.workspaceFolders[0].uri;
   const target = vscode.Uri.joinPath(root, "unicode.md");
@@ -136,6 +168,8 @@ async function verifyUnicodeReview(page, artifacts) {
   await page.screenshot({ path: path.join(artifacts, "unicode-sidebar.png"), animations: "disabled" });
   assert.equal(await fs.readFile(target.fsPath, "utf8"), originalMarkdown, "Review actions must not modify Markdown source");
 
+  await verifySidebarLayout(page, artifacts);
+
   const original = vscode.Uri.joinPath(root, "preview.md");
   await vscode.commands.executeCommand("vscode.openWith", original, "vscode.markdown.preview.editor");
   await findFrame(page, '[data-id="host-comment"]', "Switching documents must restore the original sidebar");
@@ -204,12 +238,24 @@ async function verifyTooltipLayout(preview, page, artifacts) {
           const data = document.getElementById("mrsf-comment-data");
           const comments = JSON.parse(originalData);
           comments[0].text = "LongCommentText".repeat(80);
+          // The widest badge: a count of two digits and a severity
+          comments[0].severity = "high";
+          for (let i = 0; i < 11; i++) comments.push({ ...comments[0], id: `reply-${i}`, reply_to: comments[0].id, text: "Reply" });
           data.setAttribute("data-comments", JSON.stringify(comments));
           data.setAttribute("data-gutter-position", gutter);
         }, { gutter, originalData });
         await preview.waitForFunction(({ width, gutter }) => innerWidth === width
           && document.querySelector(".mrsf-badge")?.dataset.gutterPosition === gutter
           && document.querySelector(".mrsf-comment-body")?.textContent.startsWith("LongCommentText"), { width, gutter });
+        const badge = await preview.evaluate(() => {
+          const { left, right } = document.querySelector(".mrsf-badge").getBoundingClientRect();
+          const text = document.querySelector("h1").getBoundingClientRect();
+          return { left, right, textLeft: text.left, textRight: text.right, width: document.documentElement.clientWidth,
+            count: document.querySelector(".mrsf-badge-count")?.textContent };
+        });
+        assert.ok(badge.count === "12" && badge.left >= 0 && badge.right <= badge.width
+          && (gutter === "left" ? badge.right <= badge.textLeft : badge.left >= badge.textRight),
+        `Badge must fit between the ${gutter} edge and the text at ${width}px: ${JSON.stringify(badge)}`);
         await preview.evaluate(() => {
           if (!document.querySelector(".mrsf-tooltip-visible")) document.querySelector(".mrsf-badge").click();
         });

@@ -7,6 +7,9 @@ import type { Comment, CommentSummary } from "@mrsf/cli";
 import type { SidecarStore } from "../store/SidecarStore.js";
 import { relativeTime, mrsfToVscodeRange } from "../util/positions.js";
 import { resolveAuthor } from "../util/author.js";
+import { icon } from "./icons.js";
+import { sidebarScript } from "./sidebarScript.js";
+import { sidebarStyles } from "./sidebarStyles.js";
 import { setPreviewScrollTarget } from "../util/previewNavigation.js";
 import { MARKDOWN_PREVIEW, isLegacyMarkdownPreview, onDidChangeDocumentContext, resolveDocumentUri } from "../util/documentContext.js";
 
@@ -21,8 +24,10 @@ interface WebviewMessage {
   selectionEnd?: number;
   line?: number;
   sortMode?: "line" | "date";
-  showResolved?: boolean;
 }
+
+export type SidebarDensity = "expanded" | "compact";
+export type SidebarContent = "all" | "unresolved" | "byStatus";
 
 export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
   public static readonly viewType = "mrsf.commentsView";
@@ -243,9 +248,6 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
       case "init":
         await vscode.commands.executeCommand("mrsf.addLineComment", undefined, documentUri);
         break;
-      case "addComment":
-        await this.addCommentFromSidebar(documentUri);
-        break;
       case "reanchor":
         await vscode.commands.executeCommand("mrsf.reanchor", documentUri);
         break;
@@ -262,24 +264,57 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
         this.pendingFilterSelectionEnd = msg.selectionEnd;
         await this.refresh();
         break;
-      case "toggleResolved": {
-        const config = vscode.workspace.getConfiguration("sidemark");
-        const current = config.get<boolean>("showResolved", true);
-        await config.update("showResolved", !current, vscode.ConfigurationTarget.Workspace);
-        await this.refresh();
-        break;
-      }
-      case "toggleCommentsEnabled": {
-        const config = vscode.workspace.getConfiguration("sidemark");
-        const current = config.get<boolean>("commentsEnabled", true);
-        await config.update("commentsEnabled", !current, vscode.ConfigurationTarget.Workspace);
-        await this.refresh();
-        break;
-      }
     }
   }
 
-  private async addCommentFromSidebar(documentUri = this.currentDocUri): Promise<void> {
+  // ── Title bar actions ───────────────────────────────────────
+
+  async setDensity(density: SidebarDensity): Promise<void> {
+    await this.updateSidebarSetting("sidebarDensity", density);
+  }
+
+  /** Choose which threads the sidebar lists, and whether it groups them. */
+  async setContent(content: SidebarContent): Promise<void> {
+    await this.setShowResolved(content !== "unresolved");
+    await this.updateSidebarSetting("sidebarGroupByStatus", content === "byStatus");
+  }
+
+  async setCommentsEnabled(enabled: boolean): Promise<void> {
+    await vscode.workspace.getConfiguration("sidemark")
+      .update("commentsEnabled", enabled, this.workspaceTarget());
+    await this.refresh();
+  }
+
+  async reanchor(): Promise<void> {
+    if (!this.currentDocUri) return;
+    await vscode.commands.executeCommand("mrsf.reanchor", this.currentDocUri);
+  }
+
+  private async setShowResolved(showResolved: boolean): Promise<void> {
+    const config = vscode.workspace.getConfiguration("sidemark");
+    // Leave the workspace settings alone when the value is already right
+    if (config.get<boolean>("showResolved", true) === showResolved) return;
+    await config.update("showResolved", showResolved, this.workspaceTarget());
+  }
+
+  /** Workspace settings can only be written when a folder is open. */
+  private workspaceTarget(): vscode.ConfigurationTarget {
+    return vscode.workspace.workspaceFolders?.length
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
+  }
+
+  /** Layout is a personal preference: save it for the user, unless the workspace overrides it. */
+  private async updateSidebarSetting(key: string, value: unknown): Promise<void> {
+    const config = vscode.workspace.getConfiguration("sidemark");
+    const target = config.inspect(key)?.workspaceValue !== undefined
+      ? vscode.ConfigurationTarget.Workspace
+      : vscode.ConfigurationTarget.Global;
+    await config.update(key, value, target);
+    await this.refresh();
+  }
+
+  async addCommentFromSidebar(documentUri = this.currentDocUri): Promise<void> {
     if (!documentUri) return;
 
     const selectedEditor = vscode.window.visibleTextEditors.find(
@@ -440,21 +475,23 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
       });
     }
 
-    const threadHtml = visibleThreads
-      .map((thread) => this.renderThread(thread, docLineCount, currentAuthor))
+    const compact = config.get<SidebarDensity>("sidebarDensity", "expanded") === "compact";
+    const groupByStatus = config.get<boolean>("sidebarGroupByStatus", false);
+    const render = (list: Comment[][]) => list
+      .map((thread) => this.renderThread(thread, compact, docLineCount, currentAuthor))
       .join("");
+    const threadHtml = groupByStatus
+      ? this.renderSections(visibleThreads, render, docLineCount)
+      : render(visibleThreads);
 
-    const lineActive = this.sortMode === "line" ? " active" : "";
-    const dateActive = this.sortMode === "date" ? " active" : "";
-    const commentsIcon = commentsEnabled ? "💬" : "🚫";
-    const commentsTitle = commentsEnabled
-      ? "Hide comments in editor and preview"
-      : "Show comments in editor and preview";
+    const isFiltering = this.filterQuery.trim().length > 0;
+    const sortByLine = this.sortMode === "line";
+    const sortTitle = sortByLine
+      ? "Sorted by line number. Click to sort by date, newest first."
+      : "Sorted by date, newest first. Click to sort by line number.";
     const commentsStatus = commentsEnabled
       ? ""
       : '<div class="info-banner">Comments are hidden in the editor and Markdown preview.</div>';
-    const filterIcon = showResolved ? "👁" : "👁‍🗨";
-    const filterTitle = showResolved ? "Hide resolved" : "Show resolved";
     const initialHighlightCommentId = this.pendingHighlightCommentId
       ? this.esc(this.pendingHighlightCommentId)
       : "";
@@ -471,44 +508,40 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>${this.getStyles()}</style>
+  <style>${sidebarStyles}</style>
 </head>
 <body
+  class="${compact ? "compact" : "expanded"}"
+  data-filtering="${isFiltering}"
   data-highlight-comment-id="${initialHighlightCommentId}"
   data-highlight-request-id="${this.highlightRequestId}"
   data-refocus-filter="${shouldRefocusFilter}"
   data-filter-selection-start="${filterSelectionStart}"
   data-filter-selection-end="${filterSelectionEnd}"
 >
-  <div class="header">
-    <span class="summary">${summary.open} open · ${summary.resolved} resolved${summary.orphaned > 0 ? ` · <span class="orphan-count">${summary.orphaned} orphaned</span>` : ""}</span>
-    <div class="header-actions">
-      <button class="btn-icon" onclick="postMessage({type:'toggleCommentsEnabled'})" title="${commentsTitle}">${commentsIcon}</button>
-      <button class="btn-icon" onclick="postMessage({type:'toggleResolved'})" title="${filterTitle}">${filterIcon}</button>
-      <button class="btn-icon" onclick="postMessage({type:'reanchor'})" title="Reanchor Comments">⚓</button>
-      <button class="btn-icon" onclick="postMessage({type:'addComment'})" title="Add Comment">+</button>
+  <div class="toolbar">
+    <div class="toolbar-row">
+      <label class="filter">
+        ${icon("search")}
+        <input
+          class="filter-input"
+          type="search"
+          value="${this.esc(this.filterQuery)}"
+          placeholder="Filter by text or author"
+          aria-label="Filter comments"
+          title="Filter by text, type, severity or author (author:Name)"
+          oninput="postMessage({type:'setFilter',filterText:this.value,selectionStart:this.selectionStart ?? this.value.length,selectionEnd:this.selectionEnd ?? this.value.length})"
+        >
+      </label>
+      <button class="sort-btn" onclick="postMessage({type:'sort',sortMode:'${sortByLine ? "date" : "line"}'})" title="${sortTitle}">${icon("sort")}${sortByLine ? "Line" : "Date"}</button>
     </div>
+    ${groupByStatus ? "" : `<div class="summary">${summary.open} open · ${summary.resolved} resolved${summary.orphaned > 0 ? ` · <span class="orphan-count">${summary.orphaned} orphaned</span>` : ""}</div>`}
   </div>
   ${commentsStatus}
-  <div class="sort-bar">
-    <span class="sort-label">Sort:</span>
-    <button class="sort-btn${lineActive}" onclick="postMessage({type:'sort',sortMode:'line'})" title="Sort by line number">Line</button>
-    <button class="sort-btn${dateActive}" onclick="postMessage({type:'sort',sortMode:'date'})" title="Sort by date (newest first)">Date</button>
-  </div>
-  <div class="filter-bar">
-    <input
-      class="filter-input"
-      type="search"
-      value="${this.esc(this.filterQuery)}"
-      placeholder="Filter comments (author:Name or keyword)"
-      title="Filter comments by author or keyword"
-      oninput="postMessage({type:'setFilter',filterText:this.value,selectionStart:this.selectionStart ?? this.value.length,selectionEnd:this.selectionEnd ?? this.value.length})"
-    >
-  </div>
   <div class="comments">
-    ${threadHtml || `<div class="empty">${this.filterQuery.trim().length > 0 ? "No comments match the current filter" : "No comments yet"}</div>`}
+    ${threadHtml || `<div class="empty">${isFiltering ? "No comments match the current filter" : "No comments yet"}</div>`}
   </div>
-  <script>${this.getScript()}</script>
+  <script>${sidebarScript(this.currentDocUri?.toString())}</script>
 </body>
 </html>`;
   }
@@ -518,14 +551,14 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <style>${this.getStyles()}</style>
+  <style>${sidebarStyles}</style>
 </head>
 <body>
   <div class="empty-state">
     <p>No MRSF sidecar found for this file.</p>
     <button class="btn-primary" onclick="postMessage({type:'init'})">Initialize Review</button>
   </div>
-  <script>${this.getScript()}</script>
+  <script>${sidebarScript(this.currentDocUri?.toString())}</script>
 </body>
 </html>`;
   }
@@ -535,7 +568,7 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <style>${this.getStyles()}</style>
+  <style>${sidebarStyles}</style>
 </head>
 <body>
   <div class="empty-state"><p>${message}</p></div>
@@ -543,119 +576,166 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
 </html>`;
   }
 
+  private renderSections(
+    threads: Comment[][],
+    render: (threads: Comment[][]) => string,
+    docLineCount?: number,
+  ): string {
+    return (["orphaned", "open", "resolved"] as const)
+      .map((status) => {
+        const list = threads.filter(([root]) => this.getStatus(root, docLineCount) === status);
+        if (list.length === 0) return "";
+        return /* html */ `
+<section class="section ${status}" data-section="${status}">
+  <h2><button class="section-header" aria-expanded="true" onclick="toggleSection('${status}')">${icon("chevron")}<span class="section-name">${status}</span><span class="section-count">${list.length}</span></button></h2>
+  <div class="section-body">${render(list)}</div>
+</section>`;
+      })
+      .join("");
+  }
+
+  private getStatus(root: Comment, docLineCount?: number): "orphaned" | "open" | "resolved" {
+    if (this.isOrphaned(root, docLineCount)) return "orphaned";
+    return root.resolved ? "resolved" : "open";
+  }
+
   private renderThread(
     thread: Comment[],
+    compact: boolean,
     docLineCount?: number,
     currentAuthor?: string,
   ): string {
-    const root = thread[0];
-    const replies = thread.slice(1);
-    const isOrphaned = this.isOrphaned(root, docLineCount);
-    const canEditRoot = this.canEditComment(root, currentAuthor);
+    const [root, ...replies] = thread;
+    const status = this.getStatus(root, docLineCount);
+    const isOrphaned = status === "orphaned";
+    const location = root.line != null ? `Line ${root.line}` : "Document";
+    const id = this.jsArg(root.id);
 
-    const statusClass = isOrphaned
-      ? "orphaned"
-      : root.resolved
-        ? "resolved"
-        : "open";
+    return /* html */ `
+<div class="thread ${status}">
+  ${compact ? this.renderRow(root, isOrphaned) : ""}
+  <div class="thread-body">
+    <div class="comment root" data-id="${this.esc(root.id)}">
+      <div
+        class="comment-main"
+        role="button"
+        tabindex="0"
+        onclick="openComment(${id})"
+        onkeydown="handleCommentKeydown(event, ${id})"
+        title="Go to this comment in the document"
+        aria-label="Go to comment by ${this.esc(root.author)} on ${location}"
+      >
+        <div class="comment-header">
+          ${this.renderAvatar(root.author)}
+          <strong class="author">${this.esc(root.author)}</strong>
+          <span class="meta">${relativeTime(root.timestamp)}</span>
+          <span class="location">${location}</span>
+        </div>
+        ${root.selected_text ? `<div class="quote">“${this.esc(root.selected_text.slice(0, 200))}”</div>` : ""}
+        <div class="comment-text">${this.esc(root.text)}</div>
+        ${this.renderBadges(root, isOrphaned)}
+      </div>
+      ${isOrphaned ? `<button class="btn-secondary" onclick="postMessage({type:'reanchor'})" title="Reanchor to fix orphaned anchor">${icon("anchor")}Reanchor</button>` : ""}
+      <div class="comment-actions">
+        <button onclick="toggleReply(${id})" title="Reply" aria-label="Reply">${icon("reply")}</button>
+        ${root.resolved
+          ? `<button onclick="postMessage({type:'unresolve',commentId:${id}})" title="Unresolve" aria-label="Unresolve">${icon("undo")}</button>`
+          : `<button onclick="postMessage({type:'resolve',commentId:${id}})" title="Resolve" aria-label="Resolve">${icon("check")}</button>`}
+        ${this.renderOwnActions(root, currentAuthor)}
+      </div>
+      <div class="reply-input" id="reply-${this.esc(root.id)}" style="display:none;">
+        <textarea
+          placeholder="Reply..."
+          rows="2"
+          title="Reply (Ctrl+Enter / Cmd+Enter)"
+          onkeydown="handleReplyKeydown(event, ${id})"
+        ></textarea>
+        <div class="composer-actions">
+          <button class="btn-text" onclick="toggleReply(${id})" title="Cancel">Cancel</button>
+          <button class="btn-primary" onclick="sendReply(${id})" title="Reply">Reply</button>
+        </div>
+      </div>
+      ${this.renderEditor(root, currentAuthor)}
+    </div>
+    ${replies.map((reply) => this.renderReply(reply, currentAuthor)).join("")}
+  </div>
+</div>`;
+  }
 
-    const statusIcon = isOrphaned ? "⚠️" : root.resolved ? "✅" : "💬";
-    const badges = this.renderBadges(root, isOrphaned);
-    const lineInfo = root.line != null ? `L${root.line}` : "doc";
-    const time = relativeTime(root.timestamp);
+  /** One-line summary of a thread, used by the compact view. */
+  private renderRow(root: Comment, isOrphaned: boolean): string {
+    const mark = root.resolved
+      ? icon("check")
+      : root.severity ? `<span class="dot severity-${this.esc(root.severity)}"></span>` : "";
+    const location = isOrphaned ? icon("warning") : `${root.line ?? "–"}`;
+    return /* html */ `<button class="row" aria-expanded="false" onclick="toggleRow(${this.jsArg(root.id)})" title="${this.esc(root.author)}${isOrphaned ? " · orphaned" : ""}">
+    <span class="row-location">${location}</span>
+    <span class="row-mark">${mark}</span>
+    <span class="row-text">${this.esc(root.text)}</span>
+    ${root.type ? `<span class="row-type">${this.esc(root.type)}</span>` : ""}
+  </button>`;
+  }
 
-    let html = /* html */ `
-<div class="thread ${statusClass}">
-  <div class="comment root" data-id="${root.id}">
-    <div
-      class="comment-main"
-      role="button"
-      tabindex="0"
-      onclick="postMessage({type:'navigate',commentId:'${root.id}'})"
-      onkeydown="handleCommentKeydown(event, '${root.id}')"
-      title="Go to this comment in the document"
-      aria-label="Go to comment by ${this.esc(root.author)} on ${lineInfo}"
-    >
+  private renderReply(reply: Comment, currentAuthor?: string): string {
+    return /* html */ `
+    <div class="comment reply" data-id="${this.esc(reply.id)}">
       <div class="comment-header">
-        <span class="status-icon">${statusIcon}</span>
-        <strong class="author">${this.esc(root.author)}</strong>
-        <span class="meta">${time} · ${lineInfo}${badges}</span>
+        ${this.renderAvatar(reply.author)}
+        <strong class="author">${this.esc(reply.author)}</strong>
+        <span class="meta">${relativeTime(reply.timestamp)}</span>
       </div>
-      <div class="comment-text">${this.esc(root.text)}</div>
-    </div>
-    <div class="comment-actions">
-      <button onclick="postMessage({type:'navigate',commentId:'${root.id}'})" title="Go to this comment in the document">📍</button>
-      ${!root.resolved ? `<button onclick="postMessage({type:'resolve',commentId:'${root.id}'})" title="Resolve">✅</button>` : `<button onclick="postMessage({type:'unresolve',commentId:'${root.id}'})" title="Unresolve">🔄</button>`}
-      <button onclick="toggleReply('${root.id}')" title="Reply">💬</button>
-      ${canEditRoot ? `<button onclick="toggleEdit('${root.id}')" title="Edit">✏️</button>` : ""}
-      <button onclick="postMessage({type:'delete',commentId:'${root.id}'})" title="Delete">🗑️</button>
-      ${isOrphaned ? `<button onclick="postMessage({type:'reanchor'})" title="Reanchor to fix orphaned anchor">⚓</button>` : ""}
-    </div>
-    <div class="reply-input" id="reply-${root.id}" style="display:none;">
-      <textarea
-        placeholder="Reply..."
-        rows="2"
-        title="Reply (Ctrl+Enter / Cmd+Enter)"
-        onkeydown="handleReplyKeydown(event, '${root.id}')"
-      ></textarea>
-      <button onclick="sendReply('${root.id}')" title="Reply">Reply</button>
-    </div>
-    ${canEditRoot ? `
-    <div class="edit-input" id="edit-${root.id}" style="display:none;">
-      <textarea
-        placeholder="Edit comment..."
-        rows="3"
-        title="Save changes (Ctrl+Enter / Cmd+Enter)"
-        onkeydown="handleEditKeydown(event, '${root.id}')"
-      ></textarea>
-      <div class="composer-actions">
-        <button onclick="cancelEdit('${root.id}')" title="Cancel">Cancel</button>
-        <button onclick="saveEdit('${root.id}')" title="Save">Save</button>
-      </div>
-    </div>` : ""}
-  </div>`;
+      <div class="comment-text">${this.esc(reply.text)}</div>
+      <div class="comment-actions">${this.renderOwnActions(reply, currentAuthor)}</div>
+      ${this.renderEditor(reply, currentAuthor)}
+    </div>`;
+  }
 
-    for (const reply of replies) {
-      const rTime = relativeTime(reply.timestamp);
-      const canEditReply = this.canEditComment(reply, currentAuthor);
-      html += /* html */ `
-  <div class="comment reply" data-id="${reply.id}">
-    <div class="comment-header">
-      <strong class="author">${this.esc(reply.author)}</strong>
-      <span class="meta">${rTime}</span>
-    </div>
-    <div class="comment-text">${this.esc(reply.text)}</div>
-    <div class="comment-actions">
-      ${canEditReply ? `<button onclick="toggleEdit('${reply.id}')" title="Edit">✏️</button>` : ""}
-      <button onclick="postMessage({type:'delete',commentId:'${reply.id}'})" title="Delete">🗑️</button>
-    </div>
-    ${canEditReply ? `
-    <div class="edit-input" id="edit-${reply.id}" style="display:none;">
-      <textarea
-        placeholder="Edit comment..."
-        rows="3"
-        title="Save changes (Ctrl+Enter / Cmd+Enter)"
-        onkeydown="handleEditKeydown(event, '${reply.id}')"
-      ></textarea>
-      <div class="composer-actions">
-        <button onclick="cancelEdit('${reply.id}')" title="Cancel">Cancel</button>
-        <button onclick="saveEdit('${reply.id}')" title="Save">Save</button>
-      </div>
-    </div>` : ""}
-  </div>`;
-    }
+  private renderOwnActions(comment: Comment, currentAuthor?: string): string {
+    const id = this.jsArg(comment.id);
+    return `${this.canEditComment(comment, currentAuthor)
+      ? `<button onclick="toggleEdit(${id})" title="Edit" aria-label="Edit">${icon("edit")}</button>`
+      : ""}<button onclick="postMessage({type:'delete',commentId:${id}})" title="Delete" aria-label="Delete">${icon("trash")}</button>`;
+  }
 
-    html += `</div>`;
-    return html;
+  private renderEditor(comment: Comment, currentAuthor?: string): string {
+    if (!this.canEditComment(comment, currentAuthor)) return "";
+    const id = this.jsArg(comment.id);
+    return /* html */ `
+      <div class="edit-input" id="edit-${this.esc(comment.id)}" style="display:none;">
+        <textarea
+          placeholder="Edit comment..."
+          rows="3"
+          title="Save changes (Ctrl+Enter / Cmd+Enter)"
+          onkeydown="handleEditKeydown(event, ${id})"
+        ></textarea>
+        <div class="composer-actions">
+          <button class="btn-text" onclick="cancelEdit(${id})" title="Cancel">Cancel</button>
+          <button class="btn-primary" onclick="saveEdit(${id})" title="Save">Save</button>
+        </div>
+      </div>`;
+  }
+
+  /** Initials on a color derived from the name, so that an author keeps the same one. */
+  private renderAvatar(author: string): string {
+    const words = author.replace(/\(.*?\)/g, " ").split(/[\s._-]+/).filter(Boolean);
+    const initials = [words[0], words.length > 1 ? words[words.length - 1] : undefined]
+      .map((word) => (word ? Array.from(word)[0].toUpperCase() : ""))
+      .join("") || "?";
+    let hash = 0;
+    for (const char of author) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+    return `<span class="avatar avatar-${hash % 6}" aria-hidden="true">${this.esc(initials)}</span>`;
   }
 
   private renderBadges(comment: Comment, isOrphaned = false): string {
     const parts: string[] = [];
-    if (isOrphaned) parts.push(`<span class="badge orphaned">orphaned</span>`);
+    if (comment.severity) {
+      const severity = this.esc(comment.severity);
+      parts.push(`<span class="badge severity-${severity}">${severity}</span>`);
+    }
     if (comment.type) parts.push(`<span class="badge type">${this.esc(comment.type)}</span>`);
-    if (comment.severity)
-      parts.push(`<span class="badge severity-${comment.severity}">${this.esc(comment.severity)}</span>`);
-    return parts.length > 0 ? " " + parts.join(" ") : "";
+    if (isOrphaned) parts.push(`<span class="badge orphaned">${icon("warning")}orphaned</span>`);
+    if (comment.resolved) parts.push(`<span class="badge resolved">${icon("check")}resolved</span>`);
+    return parts.length > 0 ? `<div class="badges">${parts.join("")}</div>` : "";
   }
 
   private buildThreads(comments: Comment[]): Comment[][] {
@@ -692,419 +772,18 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
     return { open, resolved, orphaned };
   }
 
+  /** A JavaScript string literal for an inline handler: IDs come from the sidecar, so they are not trusted. */
+  private jsArg(value: string): string {
+    const escaped = JSON.stringify(value).slice(1, -1).replace(/'/g, "\\'");
+    return `'${this.esc(escaped)}'`;
+  }
+
   private esc(text: string): string {
     return text
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
-  }
-
-  private getStyles(): string {
-    return /* css */ `
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body {
-        font-family: var(--vscode-font-family);
-        font-size: var(--vscode-font-size);
-        color: var(--vscode-foreground);
-        background: var(--vscode-sideBar-background);
-        padding: 8px;
-      }
-      .header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 4px 0 8px;
-        border-bottom: 1px solid var(--vscode-panel-border);
-        margin-bottom: 8px;
-      }
-      .summary {
-        font-size: 0.85em;
-        opacity: 0.8;
-      }
-      .header-actions {
-        display: flex;
-        gap: 4px;
-      }
-      .btn-icon {
-        background: var(--vscode-button-background);
-        color: var(--vscode-button-foreground);
-        border: none;
-        border-radius: 3px;
-        width: 24px;
-        height: 24px;
-        cursor: pointer;
-        font-size: 16px;
-        line-height: 24px;
-        text-align: center;
-      }
-      .btn-icon:hover { background: var(--vscode-button-hoverBackground); }
-      .sort-bar {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        padding: 4px 0 6px;
-        margin-bottom: 4px;
-      }
-      .info-banner {
-        margin: 0 0 8px;
-        padding: 6px 8px;
-        border-radius: 4px;
-        background: var(--vscode-editorInfo-background, rgba(0, 122, 204, 0.12));
-        color: var(--vscode-editorInfo-foreground, var(--vscode-foreground));
-        font-size: 0.8em;
-      }
-      .sort-label {
-        font-size: 0.8em;
-        opacity: 0.6;
-        margin-right: 2px;
-      }
-      .sort-btn {
-        background: transparent;
-        color: var(--vscode-foreground);
-        border: 1px solid var(--vscode-panel-border);
-        border-radius: 3px;
-        padding: 1px 8px;
-        cursor: pointer;
-        font-size: 0.8em;
-        opacity: 0.7;
-      }
-      .sort-btn:hover { opacity: 1; }
-      .sort-btn.active {
-        background: var(--vscode-button-background);
-        color: var(--vscode-button-foreground);
-        border-color: var(--vscode-button-background);
-        opacity: 1;
-      }
-      .filter-bar {
-        margin-bottom: 8px;
-      }
-      .filter-input {
-        width: 100%;
-        background: var(--vscode-input-background);
-        color: var(--vscode-input-foreground);
-        border: 1px solid var(--vscode-input-border);
-        border-radius: 3px;
-        padding: 5px 8px;
-        font-family: var(--vscode-font-family);
-        font-size: var(--vscode-font-size);
-      }
-      .btn-primary {
-        background: var(--vscode-button-background);
-        color: var(--vscode-button-foreground);
-        border: none;
-        border-radius: 3px;
-        padding: 6px 14px;
-        cursor: pointer;
-        font-size: 13px;
-      }
-      .btn-primary:hover { background: var(--vscode-button-hoverBackground); }
-
-      .thread {
-        border: 1px solid var(--vscode-panel-border);
-        border-radius: 4px;
-        margin-bottom: 8px;
-        overflow: hidden;
-      }
-      .thread.open { border-left: 3px solid var(--vscode-editorInfo-foreground); }
-      .thread.resolved { border-left: 3px solid #28a745; }
-      .thread.orphaned { border-left: 3px solid #ff9800; }
-
-      .comment { padding: 8px; }
-      .comment.reply {
-        background: var(--vscode-editor-background);
-        border-top: 1px solid var(--vscode-panel-border);
-        padding-left: 20px;
-      }
-      .comment-header {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-bottom: 4px;
-      }
-      .comment-main {
-        border-radius: 3px;
-        cursor: pointer;
-        padding: 2px;
-        margin: -2px -2px 4px;
-      }
-      .comment-main:hover {
-        background: var(--vscode-list-hoverBackground, var(--vscode-toolbar-hoverBackground));
-      }
-      .comment-main:focus {
-        outline: 1px solid var(--vscode-focusBorder);
-        outline-offset: 1px;
-      }
-      .author { font-size: 0.9em; }
-      .meta { font-size: 0.8em; opacity: 0.7; }
-      .status-icon { font-size: 14px; }
-      .comment-text {
-        font-size: 0.9em;
-        line-height: 1.4;
-        white-space: pre-wrap;
-        word-break: break-word;
-        margin-bottom: 4px;
-      }
-      .comment-actions {
-        display: flex;
-        gap: 4px;
-      }
-      .comment-actions button {
-        background: none;
-        border: none;
-        cursor: pointer;
-        font-size: 13px;
-        padding: 2px 4px;
-        border-radius: 3px;
-        opacity: 0.6;
-      }
-      .comment-actions button:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
-
-      .badge {
-        display: inline-block;
-        font-size: 0.75em;
-        padding: 1px 5px;
-        border-radius: 3px;
-        background: var(--vscode-badge-background);
-        color: var(--vscode-badge-foreground);
-      }
-      .severity-high { background: #d32f2f; color: #fff; }
-      .severity-medium { background: #f57c00; color: #fff; }
-      .severity-low { background: #616161; color: #fff; }
-      .badge.orphaned { background: #ff9800; color: #fff; }
-      .orphan-count { color: #ff9800; font-weight: bold; }
-
-      .reply-input,
-      .edit-input {
-        margin-top: 6px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      .reply-input textarea,
-      .edit-input textarea {
-        background: var(--vscode-input-background);
-        color: var(--vscode-input-foreground);
-        border: 1px solid var(--vscode-input-border);
-        border-radius: 3px;
-        padding: 4px 6px;
-        font-family: var(--vscode-font-family);
-        font-size: var(--vscode-font-size);
-        resize: vertical;
-      }
-      .reply-input button,
-      .composer-actions button {
-        align-self: flex-end;
-        background: var(--vscode-button-background);
-        color: var(--vscode-button-foreground);
-        border: none;
-        border-radius: 3px;
-        padding: 3px 10px;
-        cursor: pointer;
-        font-size: 12px;
-      }
-      .composer-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 4px;
-      }
-
-      .empty, .empty-state {
-        text-align: center;
-        padding: 20px;
-        opacity: 0.6;
-      }
-      .empty-state button { margin-top: 10px; }
-      @keyframes highlight-pulse {
-        0% { background-color: var(--vscode-editor-findMatchHighlightBackground, rgba(255, 200, 0, 0.4)); }
-        100% { background-color: transparent; }
-      }
-      .thread.highlighted {
-        animation: highlight-pulse 2s ease-out;
-        border-left-color: var(--vscode-editorWarning-foreground, #ff9800) !important;
-        border-left-width: 3px !important;
-      }
-    `;
-  }
-
-  private getScript(): string {
-    return /* js */ `
-      const vscode = acquireVsCodeApi();
-
-      function postMessage(msg) {
-        vscode.postMessage({ ...msg, documentUri: ${JSON.stringify(this.currentDocUri?.toString() ?? "").replace(/</g, "\\u003c")} });
-      }
-
-      function restoreFilterFocus() {
-        if (document.body.dataset.refocusFilter !== 'true') {
-          return;
-        }
-
-        const input = document.querySelector('.filter-input');
-        if (!(input instanceof HTMLInputElement)) {
-          return;
-        }
-
-        const start = Number.parseInt(document.body.dataset.filterSelectionStart || '', 10);
-        const end = Number.parseInt(document.body.dataset.filterSelectionEnd || '', 10);
-
-        requestAnimationFrame(() => {
-          input.focus();
-          input.setSelectionRange(
-            Number.isFinite(start) ? start : input.value.length,
-            Number.isFinite(end) ? end : input.value.length,
-          );
-        });
-      }
-
-      function handleCommentKeydown(event, commentId) {
-        if (event.key !== 'Enter' && event.key !== ' ') {
-          return;
-        }
-
-        event.preventDefault();
-        postMessage({ type: 'navigate', commentId });
-      }
-
-      function handleReplyKeydown(event, parentId) {
-        if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey)) {
-          return;
-        }
-
-        event.preventDefault();
-        sendReply(parentId);
-      }
-
-      function handleEditKeydown(event, commentId) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          cancelEdit(commentId);
-          return;
-        }
-
-        if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey)) {
-          return;
-        }
-
-        event.preventDefault();
-        saveEdit(commentId);
-      }
-
-      function highlightCommentThread(commentId) {
-        if (!commentId) {
-          return;
-        }
-
-        document.querySelectorAll('.thread.highlighted').forEach(el => {
-          el.classList.remove('highlighted');
-        });
-
-        const commentEl = document.querySelector('[data-id="' + commentId + '"]');
-        if (!commentEl) {
-          return;
-        }
-
-        const threadEl = commentEl.closest('.thread');
-        if (!threadEl) {
-          return;
-        }
-
-        void threadEl.offsetWidth;
-        threadEl.classList.add('highlighted');
-        threadEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-
-      function toggleReply(parentId) {
-        const el = document.getElementById('reply-' + parentId);
-        const editEl = document.getElementById('edit-' + parentId);
-        if (editEl) {
-          editEl.style.display = 'none';
-        }
-        if (el) {
-          el.style.display = el.style.display === 'none' ? 'flex' : 'none';
-          if (el.style.display === 'flex') {
-            el.querySelector('textarea').focus();
-          }
-        }
-      }
-
-      function toggleEdit(commentId) {
-        const el = document.getElementById('edit-' + commentId);
-        const replyEl = document.getElementById('reply-' + commentId);
-        if (replyEl) {
-          replyEl.style.display = 'none';
-        }
-        if (!el) {
-          return;
-        }
-
-        const textarea = el.querySelector('textarea');
-        const commentText = document.querySelector('.comment[data-id="' + commentId + '"] .comment-text');
-        if (el.style.display === 'none') {
-          if (textarea) {
-            textarea.value = commentText ? commentText.textContent || '' : '';
-            el.style.display = 'flex';
-            textarea.focus();
-            textarea.selectionStart = textarea.value.length;
-            textarea.selectionEnd = textarea.value.length;
-          }
-          return;
-        }
-
-        el.style.display = 'none';
-      }
-
-      function cancelEdit(commentId) {
-        const el = document.getElementById('edit-' + commentId);
-        if (el) {
-          el.style.display = 'none';
-        }
-      }
-
-      function saveEdit(commentId) {
-        const el = document.getElementById('edit-' + commentId);
-        const textarea = el?.querySelector('textarea');
-        if (textarea && textarea.value.trim()) {
-          postMessage({
-            type: 'edit',
-            commentId,
-            text: textarea.value.trim(),
-          });
-          el.style.display = 'none';
-        }
-      }
-
-      function sendReply(parentId) {
-        const el = document.getElementById('reply-' + parentId);
-        const textarea = el?.querySelector('textarea');
-        if (textarea && textarea.value.trim()) {
-          postMessage({
-            type: 'reply',
-            parentId: parentId,
-            text: textarea.value.trim(),
-          });
-          textarea.value = '';
-          el.style.display = 'none';
-        }
-      }
-
-      // Listen for messages from the extension (e.g., highlight)
-      window.addEventListener('message', (event) => {
-        const msg = event.data;
-        if (msg.type === 'highlightComment' && msg.commentId) {
-          highlightCommentThread(msg.commentId);
-        }
-      });
-
-      const initialHighlightCommentId = document.body.dataset.highlightCommentId;
-      if (initialHighlightCommentId) {
-        requestAnimationFrame(() => {
-          highlightCommentThread(initialHighlightCommentId);
-        });
-      }
-      restoreFilterFocus();
-    `;
   }
 
   dispose(): void {

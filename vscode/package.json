@@ -95,6 +95,82 @@
         "command": "mrsf.refreshComments",
         "title": "Sidemark: Refresh Comments",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "mrsf.sidebar.compactView",
+        "title": "Compact View",
+        "category": "Sidemark",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "mrsf.sidebar.expandedView",
+        "title": "Expanded View",
+        "category": "Sidemark",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "mrsf.sidebar.addComment",
+        "title": "Add Comment",
+        "category": "Sidemark",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mrsf.sidebar.reanchor",
+        "title": "Reanchor Comments",
+        "category": "Sidemark",
+        "icon": {
+          "light": "media/icons/anchor-light.svg",
+          "dark": "media/icons/anchor-dark.svg"
+        }
+      },
+      {
+        "command": "mrsf.sidebar.hideComments",
+        "title": "Hide Comments in Editor and Preview",
+        "category": "Sidemark",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "mrsf.sidebar.showComments",
+        "title": "Show Comments in Editor and Preview",
+        "category": "Sidemark",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "mrsf.sidebar.content.all",
+        "title": "All Comments",
+        "category": "Sidemark"
+      },
+      {
+        "command": "mrsf.sidebar.content.all.active",
+        "title": "✓ All Comments",
+        "category": "Sidemark"
+      },
+      {
+        "command": "mrsf.sidebar.content.unresolved",
+        "title": "Unresolved Only",
+        "category": "Sidemark"
+      },
+      {
+        "command": "mrsf.sidebar.content.unresolved.active",
+        "title": "✓ Unresolved Only",
+        "category": "Sidemark"
+      },
+      {
+        "command": "mrsf.sidebar.content.byStatus",
+        "title": "Grouped by Status",
+        "category": "Sidemark"
+      },
+      {
+        "command": "mrsf.sidebar.content.byStatus.active",
+        "title": "✓ Grouped by Status",
+        "category": "Sidemark"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "mrsf.sidebar.content",
+        "label": "Choose Which Comments to Show",
+        "icon": "$(filter)"
       }
     ],
     "menus": {
@@ -115,6 +191,125 @@
           "command": "mrsf.addLineComment",
           "when": "resourceLangId == markdown",
           "group": "mrsf@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "mrsf.sidebar.compactView",
+          "when": "view == mrsf.commentsView && config.sidemark.sidebarDensity != compact",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mrsf.sidebar.expandedView",
+          "when": "view == mrsf.commentsView && config.sidemark.sidebarDensity == compact",
+          "group": "navigation@1"
+        },
+        {
+          "submenu": "mrsf.sidebar.content",
+          "when": "view == mrsf.commentsView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mrsf.sidebar.reanchor",
+          "when": "view == mrsf.commentsView",
+          "group": "navigation@3"
+        },
+        {
+          "command": "mrsf.sidebar.hideComments",
+          "when": "view == mrsf.commentsView && config.sidemark.commentsEnabled",
+          "group": "navigation@4"
+        },
+        {
+          "command": "mrsf.sidebar.showComments",
+          "when": "view == mrsf.commentsView && !config.sidemark.commentsEnabled",
+          "group": "navigation@4"
+        },
+        {
+          "command": "mrsf.sidebar.addComment",
+          "when": "view == mrsf.commentsView",
+          "group": "navigation@5"
+        }
+      ],
+      "mrsf.sidebar.content": [
+        {
+          "command": "mrsf.sidebar.content.all",
+          "when": "config.sidemark.sidebarGroupByStatus || !config.sidemark.showResolved",
+          "group": "content@1"
+        },
+        {
+          "command": "mrsf.sidebar.content.all.active",
+          "when": "!config.sidemark.sidebarGroupByStatus && config.sidemark.showResolved",
+          "group": "content@1"
+        },
+        {
+          "command": "mrsf.sidebar.content.unresolved",
+          "when": "config.sidemark.sidebarGroupByStatus || config.sidemark.showResolved",
+          "group": "content@2"
+        },
+        {
+          "command": "mrsf.sidebar.content.unresolved.active",
+          "when": "!config.sidemark.sidebarGroupByStatus && !config.sidemark.showResolved",
+          "group": "content@2"
+        },
+        {
+          "command": "mrsf.sidebar.content.byStatus",
+          "when": "!config.sidemark.sidebarGroupByStatus",
+          "group": "content@3"
+        },
+        {
+          "command": "mrsf.sidebar.content.byStatus.active",
+          "when": "config.sidemark.sidebarGroupByStatus",
+          "group": "content@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "mrsf.sidebar.compactView",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.expandedView",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.addComment",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.reanchor",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.hideComments",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.showComments",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.content.all",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.content.all.active",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.content.unresolved",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.content.unresolved.active",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.content.byStatus",
+          "when": "false"
+        },
+        {
+          "command": "mrsf.sidebar.content.byStatus.active",
+          "when": "false"
         }
       ]
     },
@@ -168,6 +363,24 @@
           "type": "boolean",
           "default": true,
           "description": "Master toggle for showing review comments in the editor and Markdown preview"
+        },
+        "sidemark.sidebarDensity": {
+          "type": "string",
+          "enum": [
+            "expanded",
+            "compact"
+          ],
+          "enumDescriptions": [
+            "Show every comment in full",
+            "Show one line per comment, and the full thread of the selected one"
+          ],
+          "default": "expanded",
+          "description": "How the sidebar displays comments"
+        },
+        "sidemark.sidebarGroupByStatus": {
+          "type": "boolean",
+          "default": false,
+          "description": "Group the comments of the sidebar by status: orphaned, open, resolved"
         },
         "sidemark.gutterIcons": {
           "type": "boolean",

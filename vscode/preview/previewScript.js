@@ -188,19 +188,6 @@
     }
   }
 
-  function severityColor(severity) {
-    switch (severity) {
-      case "high":
-        return "#e74c3c";
-      case "medium":
-        return "#f39c12";
-      case "low":
-        return "#3498db";
-      default:
-        return null;
-    }
-  }
-
   // ── Rendering ──────────────────────────────────────────
 
   const INLINE_HIGHLIGHT_CLASS = "mrsf-inline-highlight";
@@ -242,17 +229,18 @@
     if (!body) return null;
 
     const bodyRect = body.getBoundingClientRect();
-    let minLeft = Number.POSITIVE_INFINITY;
-    let maxRight = 0;
+    // From the left of the page, not of the body: VS Code pads both html and body
+    let contentLeft = Number.POSITIVE_INFINITY;
+    let contentRight = 0;
 
     for (const targetEl of lineTargets.values()) {
       const rect = targetEl.getBoundingClientRect();
-      minLeft = Math.min(minLeft, rect.left - bodyRect.left);
-      maxRight = Math.max(maxRight, rect.right - bodyRect.left);
+      contentLeft = Math.min(contentLeft, rect.left + window.scrollX);
+      contentRight = Math.max(contentRight, rect.right + window.scrollX);
     }
 
-    if (!Number.isFinite(minLeft)) {
-      minLeft = 56;
+    if (!Number.isFinite(contentLeft)) {
+      contentLeft = 52;
     }
 
     const gutter = document.createElement("div");
@@ -260,14 +248,14 @@
     gutter.dataset.gutterPosition = previewConfig.gutterPosition;
 
     if (previewConfig.gutterPosition === "left") {
-      const width = Math.max(36, Math.floor(minLeft) - 8);
+      // Up to the border of a highlighted line, 11px before the text
+      const width = Math.max(24, Math.floor(contentLeft) - 13);
       gutter.style.left = "0px";
       gutter.style.width = `${width}px`;
     } else {
-      const left = Math.ceil(maxRight) + 8;
-      const width = Math.max(40, Math.ceil(bodyRect.width - left));
+      const left = Math.ceil(contentRight) + 4;
       gutter.style.left = `${left}px`;
-      gutter.style.width = `${width}px`;
+      gutter.style.width = `${Math.max(24, document.documentElement.clientWidth - left)}px`;
     }
 
     body.appendChild(gutter);
@@ -340,32 +328,63 @@
     return null;
   }
 
+  // The icons of the editor (media/icons/comment-*.svg) and of the sidebar
+  const BUBBLE = '<path class="mrsf-bubble" d="M2.5 3.5h11V11h-6l-2.7 2.5V11H2.5z"/>';
+  const ICONS = {
+    open: BUBBLE,
+    resolved: `${BUBBLE}<path class="mrsf-mark" d="M5.4 7.3l1.8 1.8 3.4-3.7"/>`,
+    orphaned: `${BUBBLE}<path class="mrsf-mark" d="M8 5v2.6M8 9.4v.1"/>`,
+    multiple: '<path d="M5 1.5h9.5V9"/><path class="mrsf-bubble" d="M1.5 4.5h10.5V11.5H6.5l-2.5 2.5V11.5H1.5z"/>',
+    add: '<path d="M8 3v10M3 8h10"/>',
+    check: '<path d="M3 8.5l3.2 3.2L13 4.8"/>',
+  };
+
+  function createIcon(name) {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", `mrsf-icon mrsf-icon-${name}`);
+    icon.setAttribute("viewBox", "0 0 16 16");
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = ICONS[name];
+    return icon;
+  }
+
+  /** Same order as the gutter of the editor. */
+  function badgeIcon(comments) {
+    if (comments.length > 1) return "multiple";
+    if (comments[0].x_reanchor_status === "orphaned") return "orphaned";
+    return comments[0].resolved ? "resolved" : "open";
+  }
+
   function createBadge(comments, line, previewConfig) {
     const badge = document.createElement("a");
     badge.className = BADGE_CLASS;
     badge.dataset.line = String(line);
     badge.dataset.gutterPosition = previewConfig.gutterPosition;
-    setCommentLink(badge, comments[0].id, previewConfig, `Comments on line ${line}`);
 
+    // Comments and replies
     const total = comments.reduce(
       (n, c) => n + 1 + (c.replies ? c.replies.length : 0),
       0,
     );
-    const allResolved = comments.every((c) => c.resolved);
+    setCommentLink(badge, comments[0].id, previewConfig, `${total} comment${total > 1 ? "s" : ""} on line ${line}`);
 
-    badge.textContent = allResolved ? `✓ ${total}` : `💬 ${total}`;
-    if (allResolved) {
+    badge.appendChild(createIcon(badgeIcon(comments)));
+    if (total > 1) {
+      const count = document.createElement("span");
+      count.className = "mrsf-badge-count";
+      count.textContent = String(total);
+      badge.appendChild(count);
+    }
+    if (comments.every((c) => c.resolved)) {
       badge.classList.add("mrsf-badge-resolved");
     }
 
     // Severity indicator — show highest severity
-    const severities = comments
-      .map((c) => c.severity)
-      .filter(Boolean);
-    if (severities.includes("high")) {
-      badge.style.setProperty("--mrsf-badge-accent", severityColor("high"));
-    } else if (severities.includes("medium")) {
-      badge.style.setProperty("--mrsf-badge-accent", severityColor("medium"));
+    const severity = ["high", "medium"].find((level) => comments.some((c) => c.severity === level));
+    if (severity) {
+      const dot = document.createElement("span");
+      dot.className = `mrsf-badge-severity mrsf-severity-${severity}`;
+      badge.appendChild(dot);
     }
 
     return badge;
@@ -383,7 +402,8 @@
     button.dataset.line = String(line);
     button.dataset.gutterPosition = previewConfig.gutterPosition;
     button.title = `Add comment on line ${line}`;
-    button.textContent = "+";
+    button.setAttribute("aria-label", button.title);
+    button.appendChild(createIcon("add"));
     button.addEventListener("click", (event) => {
       event.preventDefault();
       if (!previewConfig.documentUri) {
@@ -404,9 +424,9 @@
     item.style.top = `${Math.round(targetRect.top - gutterState.bodyRect.top)}px`;
 
     if (previewConfig.gutterPosition === "left") {
-      item.style.right = "8px";
+      item.style.right = "0px";
     } else {
-      item.style.left = "8px";
+      item.style.left = "0px";
     }
 
     if (element instanceof Element) {
@@ -493,7 +513,7 @@
     if (comment.resolved) {
       const resolved = document.createElement("span");
       resolved.className = "mrsf-resolved-badge";
-      resolved.textContent = "✓ resolved";
+      resolved.append(createIcon("check"), "resolved");
       header.appendChild(resolved);
     }
 

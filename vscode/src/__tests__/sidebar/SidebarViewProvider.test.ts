@@ -230,8 +230,8 @@ describe("SidebarViewProvider", () => {
     await view.emitMessage({ type: "reply", parentId: "c1", text: "New reply" });
     await view.emitMessage({ type: "delete", commentId: "c1" });
     await view.emitMessage({ type: "sort", sortMode: "date" });
-    await view.emitMessage({ type: "toggleResolved" });
-    await view.emitMessage({ type: "toggleCommentsEnabled" });
+    await provider.setContent("unresolved");
+    await provider.setCommentsEnabled(false);
 
     expect(store.editComment).toHaveBeenCalledWith(uri, "c1", {
       text: "Edited text",
@@ -244,7 +244,7 @@ describe("SidebarViewProvider", () => {
     expect(__mock.configuration.get("sidemark.commentsEnabled")).toBe(false);
 
     const html = view.webviewView.webview.html;
-    expect(html).toContain("sort-btn active");
+    expect(html).toContain("Sorted by date, newest first.");
     expect(html).toContain("Comments are hidden in the editor and Markdown preview.");
     expect(html).not.toContain("Second");
   });
@@ -544,7 +544,7 @@ describe("SidebarViewProvider", () => {
     const view = createWebviewView();
     provider.resolveWebviewView(view.webviewView as never, {} as never, {} as never);
 
-    await view.emitMessage({ type: "addComment" });
+    await provider.addCommentFromSidebar();
 
     expect(__mock.showTextDocumentCalls).toContainEqual({
       documentOrUri: selectedEditor.document,
@@ -567,7 +567,7 @@ describe("SidebarViewProvider", () => {
     const view = createWebviewView();
     provider.resolveWebviewView(view.webviewView as never, {} as never, {} as never);
 
-    await view.emitMessage({ type: "addComment" });
+    await provider.addCommentFromSidebar();
 
     expect(__mock.executedCommands).toContainEqual({ id: "mrsf.addLineComment", args: [undefined, uri] });
   });
@@ -618,12 +618,13 @@ describe("SidebarViewProvider", () => {
     const html = view.webviewView.webview.html;
     expect(html).toContain("1 open · 1 resolved · <span class=\"orphan-count\">1 orphaned</span>");
     expect(html).toContain("badge orphaned");
+    expect(html).toContain("badge resolved");
     expect(html).toContain("badge type\">nit</span>");
     expect(html).toContain("severity-high\">high</span>");
     expect(html).toContain("title=\"Reanchor to fix orphaned anchor\"");
   });
 
-  it("shows the sidebar comments toggle state in the header", async () => {
+  it("tells when comments are hidden in the editor", async () => {
     const uri = Uri.file("/workspace/doc.md");
     const editor = makeMarkdownEditor(uri);
     vscode.window.activeTextEditor = editor as never;
@@ -650,7 +651,6 @@ describe("SidebarViewProvider", () => {
     await Promise.resolve();
 
     const html = view.webviewView.webview.html;
-    expect(html).toContain('title="Show comments in editor and preview"');
     expect(html).toContain("Comments are hidden in the editor and Markdown preview.");
   });
 });

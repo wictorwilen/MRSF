@@ -12,7 +12,7 @@ Add, manage, and navigate **Markdown Review Sidecar Format** ([MRSF](https://sid
 
 ### Gutter icons & inline highlights
 
-Every commented line gets a color-coded gutter icon (open 💬, resolved ✅, orphaned ⚠️, multiple comments). Inline/column-span comments are highlighted directly in the editor text.
+Every commented line gets a color-coded gutter icon (open in blue, resolved in green, orphaned in orange, multiple comments). Inline/column-span comments are highlighted directly in the editor text.
 
 ### Rich hover cards
 
@@ -26,8 +26,9 @@ Hover over any commented line to see the full comment thread with author, timest
 
 A dedicated **Sidemark** activity-bar panel lists all comments for the active Markdown file:
 
+- Switch between an **expanded** view and a **compact** one, with one line per comment
+- Show **all comments**, **unresolved only**, or **grouped by status** (orphaned, open, resolved)
 - Sort by **line number** or **date**
-- Toggle **resolved comments** visibility
 - Navigate to any comment with a single click
 - **Reanchor** all comments from the sidebar
 - Add new comments directly
@@ -94,6 +95,8 @@ All settings are under the **Sidemark** section in VS Code Settings.
 | `sidemark.author` | `string` | `""` | Default author name for new comments |
 | `sidemark.commentsEnabled` | `boolean` | `true` | Master toggle for showing comments in the editor and Markdown preview |
 | `sidemark.showResolved` | `boolean` | `true` | Show resolved comments in decorations and sidebar |
+| `sidemark.sidebarDensity` | `"expanded" \| "compact"` | `"expanded"` | Show every comment in full in the sidebar, or one line per comment |
+| `sidemark.sidebarGroupByStatus` | `boolean` | `false` | Group the comments of the sidebar by status: orphaned, open, resolved |
 | `sidemark.gutterIcons` | `boolean` | `true` | Show gutter icons for commented lines |
 | `sidemark.inlineHighlights` | `boolean` | `true` | Show inline background highlights for text-specific comments |
 | `sidemark.reanchorOnSave` | `boolean` | `true` | Automatically reanchor comments when a Markdown file is saved |
