@@ -45,9 +45,9 @@ Hover over any commented line to see the full comment thread with author, timest
 
 A dedicated **Sidemark** activity-bar panel lists all comments for the active Markdown file:
 
+- Switch between an **expanded** view and a **compact** one, with one line per comment
+- Show **all comments**, **unresolved only**, or **grouped by status** (orphaned, open, resolved)
 - Sort by **line number** or **date**
-- Toggle **resolved comments** visibility
-- Filter to show **unresolved only**
 - Navigate to any comment with a single click
 - **Reanchor** all comments from the sidebar
 - Orphaned comments are highlighted with a warning badge and count
@@ -112,6 +112,8 @@ All settings are under the **Sidemark** section in VS Code Settings.
 |---|---|---|---|
 | `sidemark.author` | `string` | `""` | Author override; when empty, use repository-local Git `user.name` |
 | `sidemark.showResolved` | `boolean` | `true` | Show resolved comments in decorations and sidebar |
+| `sidemark.sidebarDensity` | `"expanded" \| "compact"` | `"expanded"` | Show every comment in full in the sidebar, or one line per comment |
+| `sidemark.sidebarGroupByStatus` | `boolean` | `false` | Group the comments of the sidebar by status: orphaned, open, resolved |
 | `sidemark.gutterIcons` | `boolean` | `true` | Show gutter icons for commented lines |
 | `sidemark.inlineHighlights` | `boolean` | `true` | Show inline background highlights for text-specific comments |
 | `sidemark.reanchorOnSave` | `boolean` | `true` | Automatically reanchor comments on save |

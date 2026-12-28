@@ -34,8 +34,8 @@ describe("GutterDecorationProvider", () => {
     const provider = new GutterDecorationProvider({ onDidChange: changed.event, get: () => null } as never, Uri.file("/ext"));
     vscode.window.visibleTextEditors = [first, second] as never;
     changed.fire(first.document.uri);
-    expect(first.setDecorations).toHaveBeenCalledTimes(4);
-    expect(second.setDecorations).toHaveBeenCalledTimes(4);
+    expect(first.setDecorations).toHaveBeenCalledTimes(5);
+    expect(second.setDecorations).toHaveBeenCalledTimes(5);
     provider.dispose();
   });
 
@@ -51,7 +51,7 @@ describe("GutterDecorationProvider", () => {
 
     new GutterDecorationProvider(store as never, Uri.file("/ext"));
 
-    expect(__mock.decorations).toHaveLength(4);
+    expect(__mock.decorations).toHaveLength(5);
     expect(__mock.decorations[0]?.options).toMatchObject({
       gutterIconPath: expect.objectContaining({ fsPath: "/ext/media/icons/comment-open.svg" }),
       gutterIconSize: "contain",
@@ -97,24 +97,44 @@ describe("GutterDecorationProvider", () => {
     provider.update(editor as never);
 
     expect(mockBuildReviewSnapshot).toHaveBeenCalledWith(editor.document, doc, true);
-    expect(editor.setDecorations).toHaveBeenCalledTimes(4);
+    expect(editor.setDecorations).toHaveBeenCalledTimes(5);
     const calls = vi.mocked(editor.setDecorations).mock.calls;
-    expect(calls[0]?.[1][0]).toMatchObject({
-      renderOptions: { after: { contentText: "  💬 Alice: Open comment" } },
-    });
-    expect(calls[1]?.[1][0]).toMatchObject({
-      renderOptions: { after: { contentText: "  ✅ Bob: Resolved comment" } },
-    });
-    expect(calls[2]?.[1][0]).toMatchObject({
-      renderOptions: { after: { contentText: "  ⚠️ orphaned — Carol: Orphaned comment" } },
-    });
-    expect(calls[3]?.[1][0]).toMatchObject({
-      renderOptions: { after: { contentText: "  💬 3 comments (1 open)" } },
-    });
+    // One gutter icon per status, then the previews
+    expect(calls.slice(0, 4).map(([, options]) => options)).toEqual([1, 2, 3, 4].map((line) =>
+      [{ range: expect.objectContaining({ start: expect.objectContaining({ line: line - 1 }) }) }]));
+    expect(calls[4]?.[1].map((option: vscode.DecorationOptions) => option.renderOptions?.after?.contentText)).toEqual([
+      "Alice: Open comment",
+      "Bob: Resolved comment",
+      "orphaned — Carol: Orphaned comment",
+      "3 comments (1 open)",
+    ]);
 
     vscode.window.activeTextEditor = editor as never;
     storeChange.fire(uri);
-    expect(editor.setDecorations).toHaveBeenCalledTimes(8);
+    expect(editor.setDecorations).toHaveBeenCalledTimes(10);
+  });
+
+  it("gives the resolved icon to a comment that is resolved and orphaned", () => {
+    const uri = Uri.file("/workspace/doc.md");
+    const editor = makeEditor(uri);
+    const store = {
+      onDidChange: vi.fn().mockReturnValue(new vscode.Disposable()),
+      get: vi.fn().mockReturnValue({ comments: [{ id: "c1" }] }),
+    };
+    mockBuildReviewSnapshot.mockReturnValue({
+      gutterMarks: [{ line: 1, threadCount: 1, resolvedState: "resolved" }],
+      threadsByLine: [{ line: 1, threads: [{ rootCommentId: "c1", commentIds: ["c1"] }] }],
+    });
+    mockToCommentMap.mockReturnValue(new Map([
+      ["c1", { id: "c1", author: "Alice Example", text: "Done", resolved: true, x_reanchor_status: "orphaned" }],
+    ]));
+
+    new GutterDecorationProvider(store as never, Uri.file("/ext")).update(editor as never);
+
+    // Open, resolved, orphaned, multiple, then the previews
+    const calls = vi.mocked(editor.setDecorations).mock.calls;
+    expect(calls.map(([, options]) => options.length)).toEqual([0, 1, 0, 0, 1]);
+    expect(calls[4]?.[1][0].renderOptions?.after?.contentText).toBe("orphaned — Alice: Done");
   });
 
   it("clears decorations when disabled or when there is no cached document", () => {
@@ -129,7 +149,7 @@ describe("GutterDecorationProvider", () => {
 
     __mock.configuration.set("sidemark.gutterIcons", false);
     provider.update(editor as never);
-    expect(editor.setDecorations).toHaveBeenCalledTimes(4);
+    expect(editor.setDecorations).toHaveBeenCalledTimes(5);
     for (const [, ranges] of vi.mocked(editor.setDecorations).mock.calls) {
       expect(ranges).toEqual([]);
     }
@@ -137,7 +157,7 @@ describe("GutterDecorationProvider", () => {
     vi.mocked(editor.setDecorations).mockClear();
     __mock.configuration.set("sidemark.gutterIcons", true);
     provider.update(editor as never);
-    expect(editor.setDecorations).toHaveBeenCalledTimes(4);
+    expect(editor.setDecorations).toHaveBeenCalledTimes(5);
     for (const [, ranges] of vi.mocked(editor.setDecorations).mock.calls) {
       expect(ranges).toEqual([]);
     }
@@ -162,7 +182,7 @@ describe("GutterDecorationProvider", () => {
 
     vscode.window.activeTextEditor = editor as never;
     provider.updateActiveEditor();
-    expect(editor.setDecorations).toHaveBeenCalledTimes(4);
+    expect(editor.setDecorations).toHaveBeenCalledTimes(5);
 
     const disposeSpies = __mock.decorations.map((deco) => vi.spyOn(deco, "dispose"));
     provider.dispose();

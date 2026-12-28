@@ -290,8 +290,13 @@ function getConfiguration(section?: string) {
       const compositeKey = section ? `${section}.${key}` : key;
       return (__mock.configuration.get(compositeKey) as T | undefined) ?? fallback;
     },
-    update: async (key: string, value: unknown): Promise<void> => {
+    inspect: (key: string) => {
       const compositeKey = section ? `${section}.${key}` : key;
+      return { workspaceValue: __mock.workspaceConfiguration.get(compositeKey) };
+    },
+    update: async (key: string, value: unknown, target?: number): Promise<void> => {
+      const compositeKey = section ? `${section}.${key}` : key;
+      __mock.configurationUpdates.push({ key: compositeKey, value, target });
       __mock.configuration.set(compositeKey, value);
     },
   };
@@ -477,6 +482,9 @@ export const __mock = {
   inputBoxResult: undefined as string | undefined,
   inputBoxResults: [] as Array<string | undefined>,
   configuration: new Map<string, unknown>(),
+  /** Values that the workspace settings override. */
+  workspaceConfiguration: new Map<string, unknown>(),
+  configurationUpdates: [] as Array<{ key: string; value: unknown; target?: number }>,
   lastShownEditor: undefined as TextEditor | undefined,
   showTextDocumentCalls: [] as Array<{ documentOrUri: unknown; options?: unknown }>,
   reset(): void {
@@ -502,6 +510,8 @@ export const __mock = {
     this.inputBoxResult = undefined;
     this.inputBoxResults.length = 0;
     this.configuration.clear();
+    this.workspaceConfiguration.clear();
+    this.configurationUpdates.length = 0;
     this.lastShownEditor = undefined;
     this.showTextDocumentCalls.length = 0;
     workspace.workspaceFolders = [];

@@ -67,57 +67,97 @@ th.mrsf-line-highlight {
 
 /* ── Badge ──────────────────────────────────────────────── */
 
+.mrsf-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* A click must target the link itself */
+  pointer-events: none;
+}
+
+.mrsf-bubble { fill: currentColor; }
+.mrsf-mark { stroke: #fff; }
+
+/* Same colors as the icons in the gutter of the editor */
+.mrsf-icon-open,
+.mrsf-icon-multiple { color: #3794ff; }
+.mrsf-icon-resolved { color: #4fa82e; }
+.mrsf-icon-orphaned { color: #d9822b; }
+
 .mrsf-badge {
-  --mrsf-badge-bg: var(--vscode-badge-background, #007acc);
-  --mrsf-badge-accent: transparent;
   position: absolute;
   right: calc(100% + 4px);
   top: 2px;
+  box-sizing: border-box;
+  height: 20px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  padding: 2px 6px 2px 8px;
-  border-radius: 10px;
+  gap: 3px;
+  padding: 0 2px;
+  border-radius: 4px;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
   z-index: 10;
-
-  color: var(--vscode-badge-foreground, #fff);
+  font-size: 11px;
+  line-height: 1;
   text-decoration: none;
-  background: linear-gradient(
-    90deg,
-    var(--mrsf-badge-accent) 0 4px,
-    var(--mrsf-badge-bg) 4px 100%
-  );
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
-
-  transition: opacity 0.15s ease;
 }
+
+.mrsf-badge,
+.mrsf-badge:hover {
+  color: var(--vscode-descriptionForeground, #9d9d9d);
+  text-decoration: none;
+}
+
+/* The icon stays next to the text, in line with the (+) of the other lines */
+.mrsf-badge[data-gutter-position="left"] { flex-direction: row-reverse; }
+
+/* On the corner of the icon: the margin of the preview is narrow */
+.mrsf-badge-severity {
+  position: absolute;
+  top: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1.5px var(--vscode-editor-background, #1e1e1e);
+}
+
+.mrsf-badge[data-gutter-position="left"] .mrsf-badge-severity { right: 0; }
+.mrsf-badge[data-gutter-position="right"] .mrsf-badge-severity { left: 13px; }
 
 .mrsf-add-button {
   position: relative;
+  box-sizing: border-box;
   width: 20px;
   height: 20px;
-  border: 1px solid var(--vscode-button-border, var(--vscode-panel-border, #454545));
-  border-radius: 999px;
-  background: var(--vscode-button-secondaryBackground, var(--vscode-editorWidget-background, #2d2d30));
-  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground, #cccccc));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
   cursor: pointer;
-  font-size: 14px;
-  line-height: 18px;
-  text-align: center;
-  text-decoration: none;
-  opacity: 0.55;
+  opacity: 0.45;
   z-index: 10;
 }
 
+.mrsf-add-button,
 .mrsf-add-button:hover {
-  opacity: 1;
-  background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground, #3c3c3c));
+  color: var(--vscode-foreground, #cccccc);
+  text-decoration: none;
+}
+
+.mrsf-add-button:hover,
+.mrsf-add-button:focus-visible { opacity: 1; }
+
+.mrsf-add-button:hover,
+.mrsf-badge:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31));
 }
 
 .mrsf-preview-gutter-item[data-gutter-position="left"] .mrsf-tooltip {
@@ -156,16 +196,7 @@ th.mrsf-line-highlight {
   pointer-events: auto;
 }
 
-.mrsf-badge:hover {
-  color: var(--vscode-badge-foreground, #fff);
-  text-decoration: none;
-  opacity: 0.85;
-}
-
-.mrsf-badge-resolved {
-  --mrsf-badge-bg: var(--vscode-testing-iconPassed, #388a34);
-  opacity: 0.7;
-}
+.mrsf-badge-resolved { opacity: 0.7; }
 
 /* ── Tooltip container ──────────────────────────────────── */
 
@@ -261,42 +292,34 @@ th.mrsf-line-highlight {
   opacity: 0.6;
 }
 
-.mrsf-severity {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-
-.mrsf-severity-high {
-  background: rgba(231, 76, 60, 0.2);
-  color: #e74c3c;
-}
-
-.mrsf-severity-medium {
-  background: rgba(243, 156, 18, 0.2);
-  color: #f39c12;
-}
-
-.mrsf-severity-low {
-  background: rgba(52, 152, 219, 0.2);
-  color: #3498db;
-}
-
-.mrsf-type {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  opacity: 0.8;
-}
-
+/* A colored dot and plain text, as in the sidebar */
+.mrsf-severity,
+.mrsf-type,
 .mrsf-resolved-badge {
-  font-size: 10px;
-  color: var(--vscode-testing-iconPassed, #388a34);
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.mrsf-severity::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mrsf-severity-high { color: var(--vscode-list-errorForeground, #f88070); }
+.mrsf-severity-medium { color: var(--vscode-list-warningForeground, #cca700); }
+.mrsf-severity-low,
+.mrsf-type { color: var(--vscode-descriptionForeground, #9d9d9d); }
+.mrsf-resolved-badge { color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
+
+.mrsf-resolved-badge .mrsf-icon {
+  width: 13px;
+  height: 13px;
 }
 
 /* ── Comment body ───────────────────────────────────────── */

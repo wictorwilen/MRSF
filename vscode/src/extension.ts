@@ -168,6 +168,23 @@ export function activate(context: vscode.ExtensionContext) {
       },
     ),
   );
+  // Title bar of the sidebar. VS Code cannot check a menu item, so the active
+  // choice of the content menu is a second command with a check in its title.
+  const sidebarCommands: Record<string, () => Promise<void>> = {
+    compactView: () => sidebarProvider.setDensity("compact"),
+    expandedView: () => sidebarProvider.setDensity("expanded"),
+    addComment: () => sidebarProvider.addCommentFromSidebar(),
+    reanchor: () => sidebarProvider.reanchor(),
+    hideComments: () => sidebarProvider.setCommentsEnabled(false),
+    showComments: () => sidebarProvider.setCommentsEnabled(true),
+  };
+  for (const content of ["all", "unresolved", "byStatus"] as const) {
+    sidebarCommands[`content.${content}`] = () => sidebarProvider.setContent(content);
+    sidebarCommands[`content.${content}.active`] = () => sidebarProvider.setContent(content);
+  }
+  for (const [name, run] of Object.entries(sidebarCommands)) {
+    context.subscriptions.push(vscode.commands.registerCommand(`mrsf.sidebar.${name}`, () => run()));
+  }
   context.subscriptions.push(
     vscode.window.registerUriHandler({
       handleUri: handleExtensionUri,

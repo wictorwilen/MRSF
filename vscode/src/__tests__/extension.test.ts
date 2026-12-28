@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import packageJson from "../../package.json";
 import { __mock, EventEmitter, Uri } from "vscode";
 import * as fs from "node:fs";
 
@@ -224,6 +225,9 @@ describe("extension activate", () => {
         "mrsf.refreshComments",
       ]),
     );
+    const titleBarCommands = packageJson.contributes.commands.map(({ command }) => command)
+      .filter((command) => command.startsWith("mrsf.sidebar."));
+    expect(__mock.commandRegistrations.map((entry) => entry.id)).toEqual(expect.arrayContaining(titleBarCommands));
     expect(__mock.webviewRegistrations[0]?.viewType).toBe("mrsf.commentsView");
     expect(__mock.uriHandlerRegistrations).toHaveLength(1);
     expect(result).toEqual(expect.objectContaining({ extendMarkdownIt: expect.any(Function) }));

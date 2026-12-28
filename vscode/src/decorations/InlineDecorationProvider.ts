@@ -103,10 +103,10 @@ export class InlineDecorationProvider implements vscode.Disposable {
       const isOrphaned =
         (comment as Record<string, unknown>).x_reanchor_status === "orphaned";
 
-      if (isOrphaned) {
-        orphanedRanges.push(decoOption);
-      } else if (inline.resolved) {
+      if (inline.resolved) {
         resolvedRanges.push(decoOption);
+      } else if (isOrphaned) {
+        orphanedRanges.push(decoOption);
       } else {
         openRanges.push(decoOption);
       }
