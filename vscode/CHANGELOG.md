@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moved the general sidebar actions to the native title bar of the view.
 
 ### Fixed
+- A comment that is both resolved and orphaned has the color of a resolved one in the sidebar, the editor and the Markdown preview, and is counted and grouped with them. The sidebar still shows its "orphaned" badge and the Reanchor button.
 - Escape comment IDs and severities from the sidecar in the sidebar page.
 
 ## [0.6.1] - 2026-11-03

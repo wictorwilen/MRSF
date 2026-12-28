@@ -70,7 +70,7 @@ describe("InlineDecorationProvider", () => {
   it("applies open, resolved, and orphaned inline highlights", () => {
     const uri = Uri.file("/workspace/doc.md");
     const editor = makeEditor(uri);
-    const doc = { comments: [{ id: "open" }, { id: "resolved" }, { id: "orphaned" }] };
+    const doc = { comments: [{ id: "open" }, { id: "resolved" }, { id: "orphaned" }, { id: "both" }] };
     const storeChange = new EventEmitter<Uri>();
     const store = {
       onDidChange: vi.fn().mockImplementation(storeChange.event),
@@ -81,12 +81,14 @@ describe("InlineDecorationProvider", () => {
         { commentId: "open", resolved: false, range: { start: { lineIndex: 0, column: 0 }, end: { lineIndex: 0, column: 5 } } },
         { commentId: "resolved", resolved: true, range: { start: { lineIndex: 1, column: 0 }, end: { lineIndex: 1, column: 4 } } },
         { commentId: "orphaned", resolved: false, range: { start: { lineIndex: 2, column: 1 }, end: { lineIndex: 2, column: 3 } } },
+        { commentId: "both", resolved: true, range: { start: { lineIndex: 3, column: 0 }, end: { lineIndex: 3, column: 2 } } },
       ],
     });
     mockToCommentMap.mockReturnValue(new Map([
       ["open", { id: "open" }],
       ["resolved", { id: "resolved" }],
       ["orphaned", { id: "orphaned", x_reanchor_status: "orphaned" }],
+      ["both", { id: "both", resolved: true, x_reanchor_status: "orphaned" }],
     ]));
 
     const provider = new InlineDecorationProvider(store as never);
@@ -96,7 +98,7 @@ describe("InlineDecorationProvider", () => {
     expect(editor.setDecorations).toHaveBeenCalledTimes(3);
     const calls = vi.mocked(editor.setDecorations).mock.calls;
     expect(calls[0]?.[1]).toEqual([{ range: new Range(0, 0, 0, 5) }]);
-    expect(calls[1]?.[1]).toEqual([{ range: new Range(1, 0, 1, 4) }]);
+    expect(calls[1]?.[1]).toEqual([{ range: new Range(1, 0, 1, 4) }, { range: new Range(3, 0, 3, 2) }]);
     expect(calls[2]?.[1]).toEqual([{ range: new Range(2, 1, 2, 3) }]);
 
     vscode.window.activeTextEditor = editor as never;

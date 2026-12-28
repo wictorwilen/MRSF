@@ -95,6 +95,24 @@ describe("sidebar layout", () => {
         expect([...page.querySelectorAll(type)].map((element) => element.textContent)).toEqual(["clarity", "issue"]);
       });
 
+      it("shows a resolved and orphaned comment as resolved, but still tells that it is orphaned", async () => {
+        const lost = comments[1];
+        for (const resolved of [true, false]) {
+          open([{ ...lost, resolved }]);
+          const page = await render();
+          const thread = page.querySelector<HTMLElement>(".thread")!;
+          expect(page.defaultView!.getComputedStyle(thread).getPropertyValue("--status")).toBe(resolved ? "#4fa82e" : "#d9822b");
+          expect(page.querySelector(".summary")!.textContent)
+            .toBe(resolved ? "0 open · 1 resolved" : "0 open · 0 resolved · 1 orphaned");
+          expect(page.querySelector(".badge.orphaned")).not.toBeNull();
+          expect(page.querySelector(".badge.resolved") !== null).toBe(resolved);
+          expect(page.querySelector(".btn-secondary")!.textContent).toBe("Reanchor");
+          await provider.setContent("byStatus");
+          expect((await render()).querySelector<HTMLElement>(".section")!.dataset.section).toBe(resolved ? "resolved" : "orphaned");
+          await provider.setContent("all");
+        }
+      });
+
       it("hides resolved comments", async () => {
         await provider.setContent("unresolved");
         expect(ids(await render())).toEqual(["first", "lost", "last"]);

@@ -30,13 +30,14 @@ describe("Markdown preview lifecycle", () => {
       { id: "orphaned", line: 3, x_reanchor_status: "orphaned" },
       { id: "first", line: 4 },
       { id: "second", line: 4, resolved: true },
+      { id: "resolved-orphaned", line: 5, resolved: true, x_reanchor_status: "orphaned" },
     ].map((comment) => ({ author: "Reviewer", text: "Text", ...comment }));
     dom.window.document.body.innerHTML = content();
     dom.window.document.querySelector(".markdown-body")!.insertAdjacentHTML("afterbegin",
-      [1, 2, 3, 4].map((line) => `<p data-line="${line}">Line</p>`).join(""));
+      [1, 2, 3, 4, 5].map((line) => `<p data-line="${line}">Line</p>`).join(""));
     dom.window.document.querySelector<HTMLElement>("#mrsf-comment-data")!.dataset.comments = JSON.stringify(comments);
     dom.window.eval(script);
-    await vi.waitFor(() => expect(dom.window.document.querySelectorAll(".mrsf-badge")).toHaveLength(4));
+    await vi.waitFor(() => expect(dom.window.document.querySelectorAll(".mrsf-badge")).toHaveLength(5));
 
     const badges = [...dom.window.document.querySelectorAll<HTMLElement>(".mrsf-badge")]
       .sort((a, b) => Number(a.dataset.line) - Number(b.dataset.line));
@@ -45,8 +46,9 @@ describe("Markdown preview lifecycle", () => {
       ["mrsf-icon mrsf-icon-resolved", ""],
       ["mrsf-icon mrsf-icon-orphaned", ""],
       ["mrsf-icon mrsf-icon-multiple", "2"],
+      ["mrsf-icon mrsf-icon-resolved", ""],
     ]);
-    expect(badges.map((badge) => badge.querySelector(".mrsf-severity-high") !== null)).toEqual([true, false, false, false]);
+    expect(badges.map((badge) => badge.querySelector(".mrsf-severity-high") !== null)).toEqual([true, false, false, false, false]);
     const add = dom.window.document.querySelector(".mrsf-add-button")!;
     expect(add.textContent).toBe("");
     expect(add.querySelector(".mrsf-icon-add")).not.toBeNull();

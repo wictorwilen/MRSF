@@ -351,8 +351,8 @@
   /** Same order as the gutter of the editor. */
   function badgeIcon(comments) {
     if (comments.length > 1) return "multiple";
-    if (comments[0].x_reanchor_status === "orphaned") return "orphaned";
-    return comments[0].resolved ? "resolved" : "open";
+    if (comments[0].resolved) return "resolved";
+    return comments[0].x_reanchor_status === "orphaned" ? "orphaned" : "open";
   }
 
   function createBadge(comments, line, previewConfig) {

@@ -136,10 +136,10 @@ export class GutterDecorationProvider implements vscode.Disposable {
 
       if (mark.threadCount > 1) {
         multipleRanges.push(decoOption);
-      } else if (hasOrphaned) {
-        orphanedRanges.push(decoOption);
       } else if (mark.resolvedState === "resolved") {
         resolvedRanges.push(decoOption);
+      } else if (hasOrphaned) {
+        orphanedRanges.push(decoOption);
       } else {
         openRanges.push(decoOption);
       }

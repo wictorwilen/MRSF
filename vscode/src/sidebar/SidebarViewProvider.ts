@@ -594,9 +594,10 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
       .join("");
   }
 
+  /** Nothing is left to do on a resolved comment, even if its anchor is lost. */
   private getStatus(root: Comment, docLineCount?: number): "orphaned" | "open" | "resolved" {
-    if (this.isOrphaned(root, docLineCount)) return "orphaned";
-    return root.resolved ? "resolved" : "open";
+    if (root.resolved) return "resolved";
+    return this.isOrphaned(root, docLineCount) ? "orphaned" : "open";
   }
 
   private renderThread(
@@ -607,7 +608,7 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
   ): string {
     const [root, ...replies] = thread;
     const status = this.getStatus(root, docLineCount);
-    const isOrphaned = status === "orphaned";
+    const isOrphaned = this.isOrphaned(root, docLineCount);
     const location = root.line != null ? `Line ${root.line}` : "Document";
     const id = this.jsArg(root.id);
 
@@ -759,17 +760,11 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
   }
 
   private computeSummary(comments: Comment[], docLineCount?: number): { open: number; resolved: number; orphaned: number } {
-    let open = 0;
-    let resolved = 0;
-    let orphaned = 0;
+    const summary = { open: 0, resolved: 0, orphaned: 0 };
     for (const c of comments) {
-      if (!c.reply_to) {
-        if (this.isOrphaned(c, docLineCount)) orphaned++;
-        else if (c.resolved) resolved++;
-        else open++;
-      }
+      if (!c.reply_to) summary[this.getStatus(c, docLineCount)]++;
     }
-    return { open, resolved, orphaned };
+    return summary;
   }
 
   /** A JavaScript string literal for an inline handler: IDs come from the sidecar, so they are not trusted. */

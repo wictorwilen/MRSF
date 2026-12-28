@@ -114,6 +114,29 @@ describe("GutterDecorationProvider", () => {
     expect(editor.setDecorations).toHaveBeenCalledTimes(10);
   });
 
+  it("gives the resolved icon to a comment that is resolved and orphaned", () => {
+    const uri = Uri.file("/workspace/doc.md");
+    const editor = makeEditor(uri);
+    const store = {
+      onDidChange: vi.fn().mockReturnValue(new vscode.Disposable()),
+      get: vi.fn().mockReturnValue({ comments: [{ id: "c1" }] }),
+    };
+    mockBuildReviewSnapshot.mockReturnValue({
+      gutterMarks: [{ line: 1, threadCount: 1, resolvedState: "resolved" }],
+      threadsByLine: [{ line: 1, threads: [{ rootCommentId: "c1", commentIds: ["c1"] }] }],
+    });
+    mockToCommentMap.mockReturnValue(new Map([
+      ["c1", { id: "c1", author: "Alice Example", text: "Done", resolved: true, x_reanchor_status: "orphaned" }],
+    ]));
+
+    new GutterDecorationProvider(store as never, Uri.file("/ext")).update(editor as never);
+
+    // Open, resolved, orphaned, multiple, then the previews
+    const calls = vi.mocked(editor.setDecorations).mock.calls;
+    expect(calls.map(([, options]) => options.length)).toEqual([0, 1, 0, 0, 1]);
+    expect(calls[4]?.[1][0].renderOptions?.after?.contentText).toBe("orphaned — Alice: Done");
+  });
+
   it("clears decorations when disabled or when there is no cached document", () => {
     const uri = Uri.file("/workspace/doc.md");
     const editor = makeEditor(uri);
