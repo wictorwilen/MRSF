@@ -376,4 +376,9 @@ describe("readDocumentLines", () => {
     const lines = await readDocumentLines(fp);
     expect(lines).toEqual(["", "first", "second", "", "fourth"]);
   });
+
+  it("reads a comments key with no value as an empty list", () => {
+    const doc = parseSidecarContent('mrsf_version: "1.0"\ndocument: test.md\ncomments:\n');
+    expect(doc.comments).toEqual([]);
+  });
 });

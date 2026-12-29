@@ -519,6 +519,50 @@ comments:
     expect(result).toContain("id: c-002");
     expect(result).toContain("author: Bob");
   });
+
+  it("writes comments: [] when the last comment is removed", async () => {
+    const fp = path.join(tmpDir, "remove-last.review.yaml");
+    await writeFile(
+      fp,
+      [
+        'mrsf_version: "1.0"',
+        "document: test.md",
+        "comments:",
+        "  - id: c-001",
+        "    author: Alice",
+        "    timestamp: 2026-01-01T00:00:00Z",
+        "    text: Fix this",
+        "    resolved: false",
+        "",
+      ].join("\n"),
+      "utf-8",
+    );
+
+    await writeSidecar(fp, makeDoc([]));
+    const result = await readFile(fp, "utf-8");
+    expect(result).toBe('mrsf_version: "1.0"\ndocument: test.md\ncomments: []\n');
+
+    const { parseSidecarContent } = await import("../lib/parser.js");
+    const reloaded = parseSidecarContent(result);
+    expect(reloaded.comments).toEqual([]);
+    reloaded.comments.push(makeComment({ id: "c-002" }));
+    await writeSidecar(fp, reloaded);
+    expect(await readFile(fp, "utf-8")).toContain("id: c-002");
+  });
+
+  it("keeps CRLF line endings when writing an empty comments list", async () => {
+    const fp = path.join(tmpDir, "remove-last-crlf.review.yaml");
+    await writeFile(
+      fp,
+      'mrsf_version: "1.0"\r\ndocument: test.md\r\ncomments:\r\n  - id: c-001\r\n    author: Alice\r\n    timestamp: 2026-01-01T00:00:00Z\r\n    text: Fix this\r\n    resolved: false\r\n',
+      "utf-8",
+    );
+
+    await writeSidecar(fp, makeDoc([]));
+    expect(await readFile(fp, "utf-8")).toBe(
+      'mrsf_version: "1.0"\r\ndocument: test.md\r\ncomments: []\r\n',
+    );
+  });
 });
 
 /* ================================================================ */
