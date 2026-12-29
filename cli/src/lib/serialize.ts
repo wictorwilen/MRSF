@@ -65,7 +65,13 @@ export function parseSidecarContent(
     throw new Error("MRSF sidecar must be a YAML/JSON object");
   }
 
-  return parsed as MrsfDocument;
+  const doc = parsed as MrsfDocument;
+  // `comments:` with no value parses as null. Treat it as an empty list so
+  // sidecars left in that state can be read and extended again.
+  if (doc.comments === null) {
+    doc.comments = [];
+  }
+  return doc;
 }
 
 /**
@@ -106,6 +112,10 @@ export function parseSidecarContentLenient(
     document: typeof obj.document === "string" ? obj.document : "unknown",
     comments: [],
   };
+
+  if (obj.comments === null) {
+    obj.comments = [];
+  }
 
   if (!Array.isArray(obj.comments)) {
     return {

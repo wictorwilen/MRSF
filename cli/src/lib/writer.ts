@@ -593,6 +593,29 @@ async function writeSidecarInternal(
 
   seq.items = newSeqItems;
 
+  // An empty block sequence has nothing to print, so `comments:` would be
+  // left without a value and read back as null. Write an explicit `[]`.
+  if (newSeqItems.length === 0) {
+    const crlf = raw.includes("\r\n");
+    commentsEntry.sep = [
+      { type: "map-value-ind", source: ":" },
+      { type: "space", source: " " },
+    ];
+    commentsEntry.value = {
+      type: "flow-collection",
+      offset: 0,
+      indent: 0,
+      start: { type: "flow-seq-start", source: "[" },
+      items: [],
+      end: [
+        { type: "flow-seq-end", source: "]" },
+        ...(raw.endsWith("\n")
+          ? [{ type: "newline", source: crlf ? "\r\n" : "\n" }]
+          : []),
+      ],
+    };
+  }
+
   // ── Fix first-item indentation after reorder / removal ────────────
   //
   // In the YAML CST, the `comments:` map-entry's `sep` array often
